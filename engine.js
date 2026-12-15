@@ -1,0 +1,248 @@
+// Moteur de règles de la Ronda marocaine. Pur JavaScript, sans dépendance.
+// Utilisable dans le navigateur (window.Ronda) et dans Node (require).
+(function (root) {
+  'use strict';
+  const VALUES = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
+  const SUITS = ['oros', 'copas', 'espadas', 'bastos'];
+  const BONTE_POINTS = [1, 5, 10];
+  const TARGET = 41;
+
+  const nextValue = v => { const i = VALUES.indexOf(v); return i >= 0 && i < VALUES.length - 1 ? VALUES[i + 1] : null; };
+
+  function newDeck() {
+    const d = [];
+    for (const s of SUITS) for (const v of VALUES) d.push({ id: v + '-' + s, v, s });
+    return d;
+  }
+  function shuffle(a, rnd) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function createGame(opts) {
+    const n = opts.seats;
+    if (![2, 3, 4].includes(n)) throw new Error('2, 3 ou 4 joueurs');
+    const teamOf = n === 4 ? [0, 1, 0, 1] : [...Array(n).keys()];
+    const nTeams = n === 4 ? 2 : n;
+    const st = {
+      n, teamOf, nTeams,
+      names: opts.names ? opts.names.slice() : [...Array(n)].map((_, i) => 'Joueur ' + (i + 1)),
+      scores: Array(nTeams).fill(0),
+      target: opts.target || TARGET,
+      dealer: Math.floor((opts.rnd || Math.random)() * n),
+      handNo: 0,
+      phase: 'idle',
+      log: [], seq: 0,
+    };
+    startHand(st, opts.rnd);
+    return st;
+  }
+
+  function teamName(st, t) {
+    if (st.n === 4) return t === 0 ? st.names[0] + ' et ' + st.names[2] : st.names[1] + ' et ' + st.names[3];
+    return st.names[t];
+  }
+
+  function log(st, text, kind) {
+    st.seq++;
+    st.log.push({ id: st.seq, text, kind: kind || 'info' });
+    if (st.log.length > 40) st.log.shift();
+  }
+
+  function addPoints(st, seat, pts, why) {
+    const t = st.teamOf[seat];
+    st.scores[t] += pts;
+    log(st, st.names[seat] + ' : ' + why + ' (+' + pts + ')', 'points');
+    checkWin(st);
+  }
+
+  function checkWin(st) {
+    if (st.phase === 'gameOver') return true;
+    let best = -1, winner = null;
+    st.scores.forEach((s, t) => { if (s >= st.target && s > best) { best = s; winner = t; } });
+    if (winner !== null) {
+      st.phase = 'gameOver';
+      st.winner = winner;
+      log(st, teamName(st, winner) + ' gagne la partie avec ' + best + ' points !', 'win');
+      return true;
+    }
+    return false;
+  }
+
+  function startHand(st, rnd) {
+    rnd = rnd || Math.random;
+    st.handNo++;
+    st.dealer = (st.dealer + 1) % st.n;
+    // 4 cartes sur la table, sans deux cartes de même valeur.
+    let deck;
+    do { deck = shuffle(newDeck(), rnd); } while (new Set(deck.slice(0, 4).map(c => c.v)).size < 4);
+    st.table = deck.splice(0, 4);
+    st.deck = deck;
+    st.hands = [...Array(st.n)].map(() => []);
+    st.piles = [...Array(st.nTeams)].map(() => []);
+    st.lastPlay = null;
+    st.lastCapturer = null;
+    st.turn = (st.dealer + 1) % st.n;
+    st.phase = 'playing';
+    st.handSummary = null;
+    log(st, 'Donne n°' + st.handNo, 'deal');
+    dealRound(st);
+  }
+
+  function dealRound(st) {
+    const per = Math.min(4, Math.floor(st.deck.length / st.n));
+    for (let i = 0; i < st.n; i++) st.hands[i] = st.deck.splice(0, per);
+    st.lastPlay = null;
+    announce(st);
+  }
+
+  // Ronda (paire) = 1 point, Tringa (brelan) = 5 points. La plus forte annonce gagne
+  // et ramasse tous les points annoncés (à confirmer avec Med).
+  function announce(st) {
+    const anns = [];
+    st.hands.forEach((h, seat) => {
+      const cnt = {};
+      h.forEach(c => { cnt[c.v] = (cnt[c.v] || 0) + 1; });
+      let best = null;
+      for (const v in cnt) {
+        const k = cnt[v];
+        if (k < 2) continue;
+        const a = { seat, type: k >= 3 ? 'Tringa' : 'Ronda', pts: k >= 3 ? 5 : 1, v: +v };
+        if (!best || a.pts > best.pts || (a.pts === best.pts && VALUES.indexOf(a.v) > VALUES.indexOf(best.v))) best = a;
+      }
+      if (best) anns.push(best);
+    });
+    if (!anns.length) return;
+    anns.forEach(a => log(st, st.names[a.seat] + ' annonce ' + a.type + ' de ' + a.v, 'announce'));
+    const rank = a => a.pts * 100 + VALUES.indexOf(a.v);
+    const top = Math.max(...anns.map(rank));
+    const winners = anns.filter(a => rank(a) === top);
+    const teams = new Set(winners.map(a => st.teamOf[a.seat]));
+    if (teams.size > 1) { log(st, 'Annonces à égalité : personne ne marque', 'info'); return; }
+    const total = anns.reduce((s, a) => s + a.pts, 0);
+    addPoints(st, winners[0].seat, total, anns.length > 1 ? winners[0].type + ' la plus forte' : winners[0].type);
+  }
+
+  // Ce que rapporterait le coup, sans modifier l'état (sert aussi à l'IA).
+  function evaluate(st, seat, card) {
+    const lp = st.lastPlay;
+    let bonte = 0, chain = 0;
+    if (lp && lp.bonteable && lp.v === card.v && st.teamOf[lp.seat] !== st.teamOf[seat]) {
+      bonte = BONTE_POINTS[Math.min(lp.chain, 2)];
+      chain = Math.min(lp.chain + 1, 2);
+    }
+    const captured = [];
+    let i = st.table.findIndex(c => c.v === card.v);
+    if (i >= 0) {
+      captured.push(st.table[i]);
+      let nv = nextValue(card.v);
+      while (nv !== null) {
+        const j = st.table.findIndex(c => c.v === nv);
+        if (j < 0) break;
+        captured.push(st.table[j]);
+        nv = nextValue(nv);
+      }
+    }
+    const takes = captured.length > 0 || bonte > 0;
+    const remaining = st.table.length - captured.length;
+    const lastCardOfHand = st.deck.length === 0 && st.hands.every((h, k) => (k === seat ? h.length === 1 : h.length === 0));
+    const missa = takes && remaining === 0 && !lastCardOfHand ? 1 : 0;
+    return { bonte, chain, captured, takes, missa };
+  }
+
+  function play(st, seat, cardId) {
+    if (st.phase !== 'playing') throw new Error('Pas de partie en cours');
+    if (seat !== st.turn) throw new Error("Ce n'est pas ton tour");
+    const hand = st.hands[seat];
+    const idx = hand.findIndex(c => c.id === cardId);
+    if (idx < 0) throw new Error('Carte absente de ta main');
+    const card = hand[idx];
+    const ev = evaluate(st, seat, card);
+    hand.splice(idx, 1);
+    const team = st.teamOf[seat];
+    st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), bonte: ev.bonte, missa: ev.missa, seq: st.seq + 1 };
+    if (ev.takes) {
+      const ids = new Set(ev.captured.map(c => c.id));
+      st.table = st.table.filter(c => !ids.has(c.id));
+      st.piles[team].push(card, ...ev.captured);
+      st.lastCapturer = seat;
+      log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : ''), 'play');
+    } else {
+      st.table.push(card);
+      log(st, st.names[seat] + ' pose ' + label(card), 'play');
+    }
+    st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, bonteable: !ev.captured.length || ev.bonte > 0 };
+    if (ev.bonte) addPoints(st, seat, ev.bonte, ev.chain >= 2 && ev.bonte === 10 ? 'Bonte (3e de suite)' : ev.bonte === 5 ? 'Bonte (2e de suite)' : 'Bonte');
+    if (ev.missa) addPoints(st, seat, 1, 'Missa');
+    if (st.phase === 'gameOver') return ev;
+    st.turn = (seat + 1) % st.n;
+    if (st.hands.every(h => h.length === 0)) {
+      if (st.deck.length) dealRound(st); else endHand(st);
+    }
+    return ev;
+  }
+
+  function endHand(st) {
+    if (st.table.length && st.lastCapturer !== null) {
+      st.piles[st.teamOf[st.lastCapturer]].push(...st.table);
+      log(st, st.names[st.lastCapturer] + ' ramasse les cartes restantes', 'info');
+      st.table = [];
+    }
+    const threshold = st.n === 3 ? 13 : 20;
+    const summary = st.piles.map((p, t) => ({ team: t, name: teamName(st, t), cards: p.length, pts: Math.max(0, p.length - threshold) }));
+    st.handSummary = summary;
+    summary.forEach(s => {
+      if (s.pts) { st.scores[s.team] += s.pts; log(st, s.name + ' : ' + s.cards + ' cartes (+' + s.pts + ')', 'points'); }
+    });
+    if (!checkWin(st)) st.phase = 'handEnd';
+  }
+
+  function nextHand(st, rnd) {
+    if (st.phase !== 'handEnd') throw new Error('La donne n\'est pas finie');
+    startHand(st, rnd);
+  }
+
+  function label(c) { return c.v + ' de ' + c.s; }
+
+  // Vue filtrée : chacun ne voit que sa propre main.
+  function viewFor(st, seat) {
+    return {
+      n: st.n, teamOf: st.teamOf, nTeams: st.nTeams, names: st.names, scores: st.scores, target: st.target,
+      phase: st.phase, winner: st.winner, turn: st.turn, dealer: st.dealer, handNo: st.handNo,
+      table: st.table, deckCount: st.deck.length,
+      handCounts: st.hands.map(h => h.length),
+      hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
+      pileCounts: st.piles.map(p => p.length),
+      lastMove: st.lastMove || null, log: st.log.slice(-12), handSummary: st.handSummary,
+      teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
+    };
+  }
+
+  // IA simple : maximise les points et les cartes ramassées, évite de poser
+  // une carte que l'adversaire peut prendre en Bonte.
+  function aiChoose(st, seat, rnd) {
+    rnd = rnd || Math.random;
+    const hand = st.hands[seat];
+    const gone = {};
+    st.piles.forEach(p => p.forEach(c => { gone[c.v] = (gone[c.v] || 0) + 1; }));
+    let best = null, bestScore = -Infinity;
+    for (const card of hand) {
+      const ev = evaluate(st, seat, card);
+      let s = (ev.bonte + ev.missa) * 10 + (ev.takes ? ev.captured.length + 1 : 0) * 2;
+      if (!ev.takes) {
+        const mine = hand.filter(c => c.v === card.v).length;
+        const onTable = st.table.filter(c => c.v === card.v).length;
+        const unseen = Math.max(0, 4 - mine - onTable - (gone[card.v] || 0));
+        s -= unseen * 1.5;           // risque de Bonte adverse
+        if (mine >= 2) s += 1;       // je pourrai reprendre moi-même
+        if (st.table.some(c => nextValue(c.v) === card.v || nextValue(card.v) === c.v)) s -= 0.5; // allonge une suite
+      }
+      s += rnd() * 0.3;
+      if (s > bestScore) { bestScore = s; best = card; }
+    }
+    return best.id;
+  }
+
+  const api = { VALUES, SUITS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
+})(typeof window !== 'undefined' ? window : globalThis);

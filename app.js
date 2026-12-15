@@ -1,0 +1,305 @@
+// Interface et réseau de l'appli Ronda.
+// L'hôte fait tourner le moteur (engine.js) et l'IA ; les invités et
+// spectateurs se connectent à lui en direct (WebRTC via PeerJS).
+(function () {
+  'use strict';
+  const R = window.Ronda;
+  const $ = id => document.getElementById(id);
+  const PREFIX = 'ronda-v1-';
+  const AI_NAMES = ['Ali (IA)', 'Nora (IA)', 'Karim (IA)', 'Samia (IA)'];
+  const SUIT_ICON = { oros: '🪙', copas: '🏆', espadas: '🗡️', bastos: '🪵' };
+  const SUIT_NAME = { oros: 'Oros', copas: 'Copas', espadas: 'Espadas', bastos: 'Bastos' };
+  const FAST = new URLSearchParams(location.search).has('fast'); // tests automatiques
+  const AI_DELAY = FAST ? 20 : 900, NEXT_HAND_DELAY = FAST ? 150 : 4500;
+  // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
+  // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
+  const SIGNAL = new URLSearchParams(location.search).get('signal');
+  function peerOpts() {
+    if (!SIGNAL) return {};
+    const [host, port] = SIGNAL.split(':');
+    return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' };
+  }
+
+  const app = {
+    role: null, name: '', code: '', seatsN: 4,
+    clientId: localStorage.getItem('ronda.clientId') || Math.random().toString(36).slice(2, 10),
+    peer: null, conns: new Map(), hostConn: null,
+    seats: [], spectators: [], game: null, started: false,
+    view: null, lobby: null, mySeat: null, lastLogId: 0, aiTimer: null, handTimer: null,
+  };
+  localStorage.setItem('ronda.clientId', app.clientId);
+
+  // ---------- utilitaires ----------
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+  let toastTimer;
+  function toast(text) { const t = $('toast'); t.textContent = text; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = 'none'), 2600); }
+  function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+  function inviteLink() { return location.origin + location.pathname + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function getName() { const n = $('name').value.trim(); if (!n) { toast('Tape ton prénom'); $('name').focus(); return null; } localStorage.setItem('ronda.name', n); return n.slice(0, 14); }
+  function cardHtml(c, extra) { return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${SUIT_NAME[c.s]}</span></div>`; }
+
+  // ---------- WhatsApp ----------
+  function waGroupLink() { return (app.lobby && app.lobby.waGroup) || ''; }
+  function openCall() {
+    const g = waGroupLink();
+    if (g) window.open(g, '_blank');
+    else { window.open('https://wa.me/', '_blank'); toast("Ajoute le lien du groupe WhatsApp dans le salon"); }
+  }
+  function shareWa() {
+    const txt = `On joue à la Ronda ? Rejoins ma table : ${inviteLink()} (code ${app.code})`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  }
+
+  // ---------- hôte ----------
+  function seatName(i) { const s = app.seats[i]; return s.clientId ? s.name + (s.connected ? '' : ' (absent)') : AI_NAMES[i - 1] || 'IA'; }
+  function isHumanTurn(i) { const s = app.seats[i]; return !!(s.clientId && s.connected); }
+  function lobbyInfo() {
+    return {
+      code: app.code, started: app.started, seatsN: app.seatsN, waGroup: localStorage.getItem('ronda.waGroup') || '',
+      seats: app.seats.map((s, i) => ({ name: seatName(i), human: !!s.clientId, connected: !!s.connected, host: i === 0 })),
+      spectators: app.spectators.map(c => c.name),
+    };
+  }
+  function broadcast() {
+    if (app.game) app.game.names = app.seats.map((_, i) => seatName(i));
+    const lobby = lobbyInfo();
+    for (const [, c] of app.conns) {
+      const seat = app.seats.findIndex(s => s.clientId === c.clientId);
+      const mySeat = seat >= 0 ? seat : null;
+      try { c.conn.send({ t: 'state', lobby, seat: mySeat, view: app.game ? R.viewFor(app.game, mySeat) : null }); } catch (e) { /* connexion en cours de fermeture */ }
+    }
+    receive({ lobby, seat: 0, view: app.game ? R.viewFor(app.game, 0) : null });
+    pump();
+  }
+  function pump() {
+    const g = app.game;
+    if (!g || app.aiTimer) return;
+    if (g.phase === 'playing' && !isHumanTurn(g.turn)) {
+      app.aiTimer = setTimeout(() => {
+        app.aiTimer = null;
+        if (g !== app.game || g.phase !== 'playing' || isHumanTurn(g.turn)) return broadcast();
+        R.play(g, g.turn, R.aiChoose(g, g.turn));
+        broadcast();
+      }, AI_DELAY);
+    } else if (g.phase === 'handEnd' && !app.handTimer) {
+      app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
+    }
+  }
+  function hostPlay(seat, cardId) {
+    const g = app.game;
+    if (!g || g.phase !== 'playing' || g.turn !== seat || !isHumanTurn(seat)) return;
+    try { R.play(g, seat, cardId); } catch (e) { return; }
+    broadcast();
+  }
+  function startGame() {
+    app.started = true;
+    app.game = R.createGame({ seats: app.seatsN, names: app.seats.map((_, i) => seatName(i)) });
+    app.lastLogId = 0;
+    broadcast();
+  }
+  function setupSeats() {
+    app.seats = [...Array(app.seatsN)].map(() => ({ clientId: null, name: '', connected: false }));
+    app.seats[0] = { clientId: app.clientId, name: app.name, connected: true };
+    app.spectators = [];
+  }
+  function onHello(entry, msg) {
+    entry.clientId = String(msg.clientId || entry.conn.peer).slice(0, 20);
+    entry.name = String(msg.name || 'Invité').slice(0, 14);
+    let seat = app.seats.findIndex(s => s.clientId === entry.clientId);
+    if (seat < 0) seat = app.seats.findIndex((s, i) => i > 0 && !s.clientId);
+    if (seat < 0) seat = app.seats.findIndex((s, i) => i > 0 && !s.connected); // place d'un absent
+    if (seat > 0) {
+      app.seats[seat] = { clientId: entry.clientId, name: entry.name, connected: true };
+      app.spectators = app.spectators.filter(c => c !== entry);
+      toast(entry.name + ' rejoint la table');
+    } else {
+      if (!app.spectators.includes(entry)) app.spectators.push(entry);
+      toast(entry.name + ' regarde en spectateur');
+    }
+    broadcast();
+  }
+  function onGuestGone(entry) {
+    if (!app.conns.has(entry.conn.peer)) return; // déjà traité
+    app.conns.delete(entry.conn.peer);
+    app.spectators = app.spectators.filter(c => c !== entry);
+    const seat = app.seats.findIndex(s => s.clientId === entry.clientId);
+    if (seat > 0) {
+      if (app.started) app.seats[seat].connected = false; // l'IA joue à sa place, il peut revenir
+      else app.seats[seat] = { clientId: null, name: '', connected: false };
+      toast(entry.name + ' est parti' + (app.started ? ", l'IA prend sa place" : ''));
+    }
+    broadcast();
+  }
+  function createTable(solo) {
+    const name = getName(); if (!name) return;
+    app.name = name; app.role = solo ? 'solo' : 'host'; app.code = newCode();
+    setupSeats();
+    if (solo) { app.lobby = lobbyInfo(); startGame(); return; }
+    openHostPeer();
+  }
+  function openHostPeer() {
+    $('lobbyMsg').textContent = 'Ouverture de la table…';
+    show('lobby');
+    const peer = new Peer(PREFIX + app.code, peerOpts());
+    app.peer = peer;
+    peer.on('open', () => { $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien.'; broadcast(); });
+    peer.on('connection', conn => {
+      const entry = { conn, clientId: null, name: '', lastSeen: Date.now() };
+      app.conns.set(conn.peer, entry);
+      conn.on('data', msg => {
+        entry.lastSeen = Date.now();
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.t === 'hello') onHello(entry, msg);
+        else if (msg.t === 'play') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostPlay(seat, String(msg.cardId)); }
+      });
+      conn.on('close', () => onGuestGone(entry));
+      conn.on('error', () => onGuestGone(entry));
+    });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id') { peer.destroy(); app.code = newCode(); openHostPeer(); return; }
+      $('lobbyMsg').textContent = 'Problème de connexion : ' + err.type;
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignoré */ } });
+    // Un invité qui ferme l'appli n'envoie pas toujours de « close » : on surveille ses signes de vie.
+    if (!app.watchdog) app.watchdog = setInterval(() => {
+      for (const [, e] of app.conns) if (Date.now() - e.lastSeen > 8000) { try { e.conn.close(); } catch (x) { /* ignoré */ } onGuestGone(e); }
+    }, 2000);
+    broadcast();
+  }
+
+  // ---------- invité ----------
+  function joinTable(code) {
+    const name = getName(); if (!name) return;
+    code = (code || '').trim().toUpperCase();
+    if (code.length !== 6) { toast('Le code fait 6 caractères'); return; }
+    app.name = name; app.role = 'guest'; app.code = code;
+    show('lobby'); $('lobbyMsg').textContent = 'Connexion à la table…';
+    const peer = new Peer(peerOpts());
+    app.peer = peer;
+    peer.on('open', () => {
+      const conn = peer.connect(PREFIX + code, { reliable: true });
+      app.hostConn = conn;
+      conn.on('open', () => {
+        conn.send({ t: 'hello', name: app.name, clientId: app.clientId });
+        setInterval(() => { if (conn.open) conn.send({ t: 'ping' }); }, 2000);
+      });
+      conn.on('data', msg => { if (msg && msg.t === 'state') receive(msg); });
+      conn.on('close', () => { toast("L'hôte a fermé la table"); $('lobbyMsg').textContent = "L'hôte a fermé la table."; });
+    });
+    peer.on('error', err => {
+      $('lobbyMsg').textContent = err.type === 'peer-unavailable' ? 'Table introuvable. Vérifie le code ou demande un nouveau lien.' : 'Problème de connexion : ' + err.type;
+    });
+  }
+
+  // ---------- affichage commun ----------
+  function receive(msg) {
+    app.lobby = msg.lobby; app.mySeat = msg.seat; app.view = msg.view;
+    if (msg.lobby && msg.lobby.started && msg.view) { show('game'); renderGame(); }
+    else if (app.role !== 'solo') { show('lobby'); renderLobby(); }
+  }
+
+  function renderLobby() {
+    const L = app.lobby; if (!L) return;
+    $('lobbyCode').textContent = L.code;
+    const isHost = app.role === 'host';
+    $('lobbyRole').textContent = isHost ? 'Hôte' : app.mySeat !== null ? 'Joueur' : 'Spectateur';
+    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}</span><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'}${L.seatsN === 4 ? ' · équipe ' + (i % 2 ? 'B' : 'A') : ''}</span></div>`).join('');
+    $('specList').textContent = L.spectators.length ? L.spectators.join(', ') : 'Aucun';
+    $('btnStart').style.display = isHost ? '' : 'none';
+    $('waPanel').style.display = isHost ? '' : 'none';
+    $('btnShareWa').style.display = isHost ? '' : 'none';
+    if (!isHost && app.hostConn && app.hostConn.open) $('lobbyMsg').textContent = "Connecté. L'hôte va lancer la partie.";
+  }
+
+  function renderGame() {
+    const v = app.view, L = app.lobby, me = app.mySeat;
+    // scores
+    $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score">${esc(n)}<b>${v.scores[t]}</b></div>`).join('') + `<div class="score">objectif<b>${v.target}</b></div>`;
+    // adversaires (dans l'ordre du jeu, en partant de moi)
+    const start = me === null ? 0 : me + 1, others = [];
+    for (let k = 0; k < v.n; k++) { const i = (start + k) % v.n; if (i !== me) others.push(i); }
+    $('opps').innerHTML = others.map(i => {
+      const team = v.n === 4 ? (v.teamOf[i] === (me === null ? 0 : v.teamOf[me]) && me !== null ? 'partenaire' : 'adversaire') : '';
+      const backs = Array.from({ length: v.handCounts[i] }, () => '<div class="back"></div>').join('');
+      return `<div class="opp ${v.turn === i && v.phase === 'playing' ? 'turn' : ''}"><div class="nm">${esc(v.names[i])}</div><div class="meta">${team}${team ? ' · ' : ''}${L.seats[i] && !L.seats[i].human ? 'IA' : L.seats[i] && !L.seats[i].connected ? 'IA en remplacement' : 'en ligne'}</div><div class="backs">${backs}</div></div>`;
+    }).join('');
+    // table
+    const fresh = v.lastMove && !v.lastMove.captured.length && !v.lastMove.bonte ? v.lastMove.card.id : null;
+    $('table').innerHTML = `<div class="deck">Pioche : ${v.deckCount} · Donne ${v.handNo}</div>` + v.table.map(c => cardHtml(c, c.id === fresh ? 'fresh' : '')).join('');
+    // moi
+    const myTurn = me !== null && v.turn === me && v.phase === 'playing';
+    if (me !== null) {
+      $('me').className = 'me' + (myTurn ? ' turn' : '');
+      $('me').innerHTML = `<b>${esc(v.names[me])}</b> · ${v.n === 4 ? 'ton équipe a ' + v.pileCounts[v.teamOf[me]] : 'tu as ' + v.pileCounts[v.teamOf[me]]} cartes ramassées`;
+      $('hand').innerHTML = (v.hand || []).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
+    } else {
+      $('me').className = 'me'; $('me').innerHTML = '<span class="tag">Tu regardes en spectateur</span>'; $('hand').innerHTML = '';
+    }
+    // statut
+    let status = '';
+    if (v.phase === 'playing') status = myTurn ? 'À toi de jouer' : v.names[v.turn] + ' joue…';
+    else if (v.phase === 'handEnd') status = 'Fin de la donne, la suivante arrive…';
+    else if (v.phase === 'gameOver') status = v.teamNames[v.winner] + ' gagne !';
+    $('status').textContent = status;
+    // journal + toasts
+    $('log').innerHTML = v.log.slice().reverse().map(e => `<div class="${e.kind}">${esc(e.text)}</div>`).join('');
+    const fresh2 = v.log.filter(e => e.id > app.lastLogId && (e.kind === 'points' || e.kind === 'win'));
+    if (fresh2.length && app.lastLogId) toast(fresh2[fresh2.length - 1].text);
+    if (v.log.length) app.lastLogId = v.log[v.log.length - 1].id;
+    renderOverlay(v);
+  }
+
+  function renderOverlay(v) {
+    const o = $('overlay');
+    if (v.phase === 'handEnd' && v.handSummary) {
+      $('overlayBox').innerHTML = `<h3>Fin de la donne ${v.handNo}</h3>` + v.handSummary.map(s => `<p>${esc(s.name)} : ${s.cards} cartes${s.pts ? ' (+' + s.pts + ')' : ''}</p>`).join('') + `<p><b>Score :</b> ${v.teamNames.map((n, t) => esc(n) + ' ' + v.scores[t]).join(' · ')}</p><p class="hint">La donne suivante commence toute seule.</p>`;
+      o.style.display = 'flex';
+    } else if (v.phase === 'gameOver') {
+      const host = app.role === 'host' || app.role === 'solo';
+      $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} gagne !</h3><p>${v.teamNames.map((n, t) => esc(n) + ' : ' + v.scores[t]).join('<br>')}</p>` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
+      o.style.display = 'flex';
+      if (host) $('btnAgain').onclick = () => { o.style.display = 'none'; startGame(); };
+    } else o.style.display = 'none';
+  }
+
+  // ---------- actions ----------
+  $('hand').addEventListener('click', e => {
+    const el = e.target.closest('.card.playable'); if (!el) return;
+    const id = el.dataset.id;
+    if (app.role === 'guest') { app.hostConn && app.hostConn.send({ t: 'play', cardId: id }); el.classList.remove('playable'); }
+    else hostPlay(0, id);
+  });
+  $('seatSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    app.seatsN = +b.dataset.n;
+    document.querySelectorAll('#seatSeg button').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  $('btnCreate').onclick = () => createTable(false);
+  $('btnSolo').onclick = () => createTable(true);
+  $('btnJoin').onclick = () => joinTable($('joinCode').value);
+  $('btnStart').onclick = () => startGame();
+  $('btnShareWa').onclick = shareWa;
+  $('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(inviteLink()).then(() => toast('Lien copié'), () => toast(inviteLink())); };
+  $('btnCall').onclick = openCall;
+  $('btnCallLobby').onclick = openCall;
+  $('waGroup').value = localStorage.getItem('ronda.waGroup') || '';
+  $('waGroup').onchange = () => { localStorage.setItem('ronda.waGroup', $('waGroup').value.trim()); if (app.role === 'host') broadcast(); };
+  const leave = () => { if (app.peer) app.peer.destroy(); location.href = location.pathname + (SIGNAL ? '?signal=' + SIGNAL : ''); };
+  $('btnLeaveLobby').onclick = leave;
+  $('btnQuit').onclick = () => { if (confirm(app.role === 'host' ? 'Quitter arrête la partie pour tout le monde. Continuer ?' : 'Quitter la partie ?')) leave(); };
+
+  // ---------- démarrage ----------
+  $('name').value = localStorage.getItem('ronda.name') || '';
+  if (typeof Peer === 'undefined') {
+    $('btnCreate').disabled = true; $('btnJoin').disabled = true;
+    $('netWarn').textContent = 'Le module de connexion ne s\'est pas chargé (pas d\'Internet ?). Le jeu solo contre l\'IA reste disponible.';
+  }
+  const qs = new URLSearchParams(location.search).get('table');
+  if (qs) {
+    $('joinCode').value = qs.toUpperCase();
+    $('createPanel').style.display = 'none';
+    if ($('name').value) joinTable(qs); else toast('Tape ton prénom puis « Rejoindre »');
+  }
+  window.__ronda = app; // pour le débogage
+})();

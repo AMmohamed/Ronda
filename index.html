@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>Ronda</title>
+<style>
+  :root { --felt:#11643c; --felt2:#0c4a2c; --ink:#1d1d1f; --gold:#f2c14e; --card:#fffdf6; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt2)); color:#fff; min-height:100vh; }
+  .screen { display:none; max-width:720px; margin:0 auto; padding:16px; }
+  .screen.on { display:block; }
+  h1 { font-size:42px; margin:24px 0 4px; letter-spacing:2px; } h1 span { color:var(--gold); }
+  .sub { opacity:.8; margin:0 0 24px; }
+  .panel { background:rgba(0,0,0,.25); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:14px; opacity:.85; margin-bottom:6px; }
+  input { width:100%; padding:12px; border-radius:10px; border:0; font-size:16px; margin-bottom:10px; }
+  button { font:inherit; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; background:var(--gold); color:#222; font-weight:600; }
+  button.ghost { background:rgba(255,255,255,.15); color:#fff; }
+  button.wa { background:#25d366; color:#063; }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .seg button { background:rgba(255,255,255,.15); color:#fff; } .seg button.sel { background:var(--gold); color:#222; }
+  .code { font-size:28px; font-weight:700; letter-spacing:4px; color:var(--gold); }
+  .seat { display:flex; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,.08); border-radius:10px; margin:6px 0; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:20px; background:rgba(255,255,255,.18); }
+  .hint { font-size:13px; opacity:.75; }
+  /* Jeu */
+  #game { padding:10px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .scores { display:flex; gap:6px; flex-wrap:wrap; }
+  .score { background:rgba(0,0,0,.3); border-radius:10px; padding:6px 10px; font-size:13px; }
+  .score b { font-size:18px; color:var(--gold); margin-left:4px; }
+  .opps { display:flex; justify-content:space-around; gap:8px; margin:12px 0; }
+  .opp { text-align:center; padding:8px 10px; border-radius:12px; background:rgba(0,0,0,.2); min-width:92px; border:2px solid transparent; }
+  .opp.turn, .me.turn { border-color:var(--gold); box-shadow:0 0 14px rgba(242,193,78,.5); }
+  .opp .nm { font-weight:600; font-size:14px; } .opp .meta { font-size:12px; opacity:.8; }
+  .backs { display:flex; justify-content:center; margin-top:4px; height:26px; }
+  .back { width:18px; height:26px; border-radius:3px; background:repeating-linear-gradient(45deg,#8b1e2d,#8b1e2d 3px,#a8323f 3px,#a8323f 6px); border:1px solid #fff; margin-left:-6px; }
+  .tablezone { min-height:190px; border-radius:18px; border:2px dashed rgba(255,255,255,.2); display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-content:center; padding:12px; position:relative; }
+  .deck { position:absolute; left:10px; top:10px; font-size:12px; opacity:.8; }
+  .card { width:62px; height:92px; border-radius:8px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:5px 0; box-shadow:0 2px 6px rgba(0,0,0,.35); font-weight:700; user-select:none; position:relative; transition: transform .15s; }
+  .card .v { font-size:22px; } .card .s { font-size:28px; line-height:1; } .card .n { font-size:9px; font-weight:500; opacity:.7; text-transform:uppercase; }
+  .card.oros { color:#a66b00; } .card.copas { color:#b3122a; } .card.espadas { color:#1a4fa0; } .card.bastos { color:#2f7a2f; }
+  .card.fresh { outline:3px solid var(--gold); }
+  .hand { display:flex; gap:8px; justify-content:center; margin-top:14px; min-height:100px; }
+  .hand .card.playable { cursor:pointer; } .hand .card.playable:hover, .hand .card.playable:active { transform:translateY(-10px); }
+  .me { text-align:center; margin-top:10px; padding:6px; border-radius:12px; border:2px solid transparent; }
+  .status { text-align:center; margin:10px 0; min-height:22px; font-weight:600; }
+  .log { font-size:13px; background:rgba(0,0,0,.25); border-radius:10px; padding:8px 10px; max-height:120px; overflow:auto; margin-top:12px; }
+  .log div.points { color:var(--gold); } .log div.win { color:#7CFC9A; font-weight:700; } .log div.announce { color:#ffd0a0; }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--gold); color:#222; font-weight:700; padding:10px 18px; border-radius:30px; box-shadow:0 4px 16px rgba(0,0,0,.4); display:none; z-index:10; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:5; }
+  .overlay .panel { background:#0c4a2c; max-width:380px; width:90%; text-align:center; }
+  @media (max-width:420px) { .card { width:54px; height:82px; } .card .v { font-size:19px; } .card .s { font-size:24px; } }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<!-- Accueil -->
+<div class="screen on" id="home">
+  <h1>R<span>o</span>nda</h1>
+  <p class="sub">La Ronda marocaine, entre amis, d'appareil à appareil.</p>
+  <div class="panel">
+    <label for="name">Ton prénom</label>
+    <input id="name" maxlength="14" placeholder="Ex. Med">
+  </div>
+  <div class="panel" id="createPanel">
+    <label>Nombre de places à la table</label>
+    <div class="row seg" id="seatSeg">
+      <button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="sel">4 (équipes)</button>
+    </div>
+    <p class="hint">Les places sans joueur seront jouées par l'IA.</p>
+    <div class="row">
+      <button id="btnCreate">Créer une table et inviter</button>
+      <button class="ghost" id="btnSolo">Jouer seul contre l'IA</button>
+    </div>
+  </div>
+  <div class="panel" id="joinPanel">
+    <label for="joinCode">Rejoindre une table (code reçu)</label>
+    <input id="joinCode" maxlength="6" placeholder="Ex. K7P2QX" style="text-transform:uppercase">
+    <button id="btnJoin">Rejoindre</button>
+  </div>
+  <p class="hint" id="netWarn"></p>
+</div>
+
+<!-- Salon -->
+<div class="screen" id="lobby">
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><div class="hint">Code de la table</div><div class="code" id="lobbyCode">------</div></div>
+      <span class="tag" id="lobbyRole"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="wa" id="btnShareWa">Inviter sur WhatsApp</button>
+      <button class="ghost" id="btnCopy">Copier le lien</button>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="hint">Places</div>
+    <div id="seatList"></div>
+    <div class="hint" style="margin-top:10px">Spectateurs</div>
+    <div id="specList" class="hint">Aucun</div>
+  </div>
+  <div class="panel" id="waPanel">
+    <label for="waGroup">Lien du groupe WhatsApp pour l'appel (facultatif, gardé sur ton appareil)</label>
+    <input id="waGroup" placeholder="https://chat.whatsapp.com/...">
+    <p class="hint">Dans WhatsApp : infos du groupe, puis « Inviter via un lien ».</p>
+  </div>
+  <div class="row">
+    <button id="btnStart">Lancer la partie</button>
+    <button class="wa" id="btnCallLobby">Appel WhatsApp</button>
+    <button class="ghost" id="btnLeaveLobby">Quitter</button>
+  </div>
+  <p class="hint" id="lobbyMsg"></p>
+</div>
+
+<!-- Partie -->
+<div class="screen" id="game">
+  <div class="top">
+    <div class="scores" id="scores"></div>
+    <button class="wa" id="btnCall" style="padding:8px 12px">Appel</button>
+  </div>
+  <div class="opps" id="opps"></div>
+  <div class="tablezone" id="table"><div class="deck" id="deck"></div></div>
+  <div class="status" id="status"></div>
+  <div class="me" id="me"></div>
+  <div class="hand" id="hand"></div>
+  <div class="log" id="log"></div>
+  <div class="row" style="justify-content:center;margin-top:10px">
+    <button class="ghost" id="btnQuit">Quitter la partie</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"><div class="panel" id="overlayBox"></div></div>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
