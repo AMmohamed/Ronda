@@ -63,7 +63,7 @@
     if (winner !== null) {
       st.phase = 'gameOver';
       st.winner = winner;
-      log(st, teamName(st, winner) + ' gagne la partie avec ' + best + ' points !', 'win');
+      log(st, teamName(st, winner) + (st.n === 4 ? ' gagnent' : ' gagne') + ' la partie avec ' + best + ' points !', 'win');
       return true;
     }
     return false;
@@ -73,11 +73,10 @@
     rnd = rnd || Math.random;
     st.handNo++;
     st.dealer = (st.dealer + 1) % st.n;
-    // 4 cartes sur la table, sans deux cartes de même valeur.
-    let deck;
-    do { deck = shuffle(newDeck(), rnd); } while (new Set(deck.slice(0, 4).map(c => c.v)).size < 4);
-    st.table = deck.splice(0, 4);
-    st.deck = deck;
+    // La table est vide au départ.
+    st.table = [];
+    st.deck = shuffle(newDeck(), rnd);
+    st.dealNo = 0;
     st.hands = [...Array(st.n)].map(() => []);
     st.piles = [...Array(st.nTeams)].map(() => []);
     st.lastPlay = null;
@@ -89,9 +88,14 @@
     dealRound(st);
   }
 
+  // 4 cartes chacun à la première distribution, puis 3. S'il ne reste pas assez
+  // pour 3 chacun, on partage ce qui reste ; une carte en trop va sur la table.
   function dealRound(st) {
-    const per = Math.min(4, Math.floor(st.deck.length / st.n));
+    st.dealNo++;
+    const per = Math.min(st.dealNo === 1 ? 4 : 3, Math.floor(st.deck.length / st.n));
     for (let i = 0; i < st.n; i++) st.hands[i] = st.deck.splice(0, per);
+    if (per < 3 && st.deck.length) st.table.push(...st.deck.splice(0));
+    if (per === 0) { endHand(st); return; }
     st.lastPlay = null;
     announce(st);
   }

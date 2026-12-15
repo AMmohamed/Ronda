@@ -37,6 +37,12 @@
   function inviteLink() { return location.origin + location.pathname + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function getName() { const n = $('name').value.trim(); if (!n) { toast('Tape ton prénom'); $('name').focus(); return null; } localStorage.setItem('ronda.name', n); return n.slice(0, 14); }
+  // Points en Rchoom : un bâtonnet vaut 5 points, une pierre 1 point.
+  function rchoom(n) {
+    const sticks = Math.floor(n / 5), stones = n % 5;
+    const html = '<span class="stick"></span>'.repeat(sticks) + '<span class="stone"></span>'.repeat(stones);
+    return `<span class="rchoom" title="${n} points">${html || '<span class="zero">–</span>'}</span>`;
+  }
   function cardHtml(c, extra) { return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${SUIT_NAME[c.s]}</span></div>`; }
 
   // ---------- WhatsApp ----------
@@ -215,7 +221,7 @@
   function renderGame() {
     const v = app.view, L = app.lobby, me = app.mySeat;
     // scores
-    $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score">${esc(n)}<b>${v.scores[t]}</b></div>`).join('') + `<div class="score">objectif<b>${v.target}</b></div>`;
+    $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score"><div class="who">${esc(n)} <small>${v.scores[t]}/${v.target}</small></div>${rchoom(v.scores[t])}</div>`).join('');
     // adversaires (dans l'ordre du jeu, en partant de moi)
     const start = me === null ? 0 : me + 1, others = [];
     for (let k = 0; k < v.n; k++) { const i = (start + k) % v.n; if (i !== me) others.push(i); }
@@ -240,7 +246,7 @@
     let status = '';
     if (v.phase === 'playing') status = myTurn ? 'À toi de jouer' : v.names[v.turn] + ' joue…';
     else if (v.phase === 'handEnd') status = 'Fin de la donne, la suivante arrive…';
-    else if (v.phase === 'gameOver') status = v.teamNames[v.winner] + ' gagne !';
+    else if (v.phase === 'gameOver') status = v.teamNames[v.winner] + (v.n === 4 ? ' gagnent !' : ' gagne !');
     $('status').textContent = status;
     // journal + toasts
     $('log').innerHTML = v.log.slice().reverse().map(e => `<div class="${e.kind}">${esc(e.text)}</div>`).join('');
@@ -253,11 +259,11 @@
   function renderOverlay(v) {
     const o = $('overlay');
     if (v.phase === 'handEnd' && v.handSummary) {
-      $('overlayBox').innerHTML = `<h3>Fin de la donne ${v.handNo}</h3>` + v.handSummary.map(s => `<p>${esc(s.name)} : ${s.cards} cartes${s.pts ? ' (+' + s.pts + ')' : ''}</p>`).join('') + `<p><b>Score :</b> ${v.teamNames.map((n, t) => esc(n) + ' ' + v.scores[t]).join(' · ')}</p><p class="hint">La donne suivante commence toute seule.</p>`;
+      $('overlayBox').innerHTML = `<h3>Fin de la donne ${v.handNo}</h3>` + v.handSummary.map(s => `<p>${esc(s.name)} : ${s.cards} cartes${s.pts ? ' (+' + s.pts + ')' : ''}</p>`).join('') + v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">La donne suivante commence toute seule.</p>`;
       o.style.display = 'flex';
     } else if (v.phase === 'gameOver') {
       const host = app.role === 'host' || app.role === 'solo';
-      $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} gagne !</h3><p>${v.teamNames.map((n, t) => esc(n) + ' : ' + v.scores[t]).join('<br>')}</p>` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
+      $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} ${v.n === 4 ? 'gagnent' : 'gagne'} !</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
       o.style.display = 'flex';
       if (host) $('btnAgain').onclick = () => { o.style.display = 'none'; startGame(); };
     } else o.style.display = 'none';

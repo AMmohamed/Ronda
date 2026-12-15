@@ -19,3 +19,10 @@ Dans le salon, l'hôte colle une fois le lien de son groupe WhatsApp. Le bouton 
 
 ## Mise en relation
 Par défaut, le serveur public gratuit de PeerJS. Pour utiliser le sien : ajouter `?signal=hote:port` à l'adresse.
+
+## Règles de distribution
+La table est vide au départ. Première distribution : 4 cartes chacun, puis 3 cartes chacun.
+À la fin du paquet, s'il ne reste pas assez pour 3 chacun, on partage ce qui reste ; une carte en trop va sur la table.
+
+## Score en Rchoom
+Un bâtonnet vaut 5 points, une pierre vaut 1 point. La partie se joue en 41 points.

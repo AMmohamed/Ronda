@@ -31,7 +31,13 @@
   .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .scores { display:flex; gap:6px; flex-wrap:wrap; }
   .score { background:rgba(0,0,0,.3); border-radius:10px; padding:6px 10px; font-size:13px; }
-  .score b { font-size:18px; color:var(--gold); margin-left:4px; }
+  .score .who { font-weight:600; } .score small { opacity:.75; font-weight:400; }
+  .rchoom { display:flex; flex-wrap:wrap; align-items:flex-end; gap:3px; margin-top:4px; max-width:150px; min-height:20px; }
+  .rchoom .stick { width:5px; height:20px; border-radius:2px; background:linear-gradient(90deg,#8a5a2b,#c08a4f,#8a5a2b); box-shadow:0 1px 1px rgba(0,0,0,.4); }
+  .rchoom .stick:nth-child(5n) { margin-right:5px; }
+  .rchoom .stone { width:9px; height:8px; border-radius:50% 45% 50% 40%; background:radial-gradient(circle at 35% 35%,#e5e2dc,#8f8a82); box-shadow:0 1px 1px rgba(0,0,0,.4); }
+  .rchoom .zero { opacity:.5; }
+  .overlay .rchoom { justify-content:center; margin:6px auto; }
   .opps { display:flex; justify-content:space-around; gap:8px; margin:12px 0; }
   .opp { text-align:center; padding:8px 10px; border-radius:12px; background:rgba(0,0,0,.2); min-width:92px; border:2px solid transparent; }
   .opp.turn, .me.turn { border-color:var(--gold); box-shadow:0 0 14px rgba(242,193,78,.5); }
