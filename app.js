@@ -13,7 +13,7 @@
   const AI_DELAY = FAST ? 20 : 900,
   // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
   aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 4500;
-  const CAP_SHOW = FAST ? 10 : 1100, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
+  const FLY = FAST ? 10 : 450, CAP_SHOW = FAST ? 10 : 1400, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
   const DEAL_STEP = FAST ? 5 : 260; // une carte toutes les 260 ms pendant la distribution
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
   // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
@@ -120,7 +120,7 @@
     }
     if (g.lastMove && g.lastMove.seq !== app.hostMoveSeen) {
       app.hostMoveSeen = g.lastMove.seq;
-      if (g.lastMove.captured.length || g.lastMove.bonte) app.capEnd = Date.now() + CAP_SHOW + CAP_TAKE + (FAST ? 0 : 500);
+      app.capEnd = Date.now() + FLY + (g.lastMove.captured.length || g.lastMove.bonte ? CAP_SHOW + CAP_TAKE : 0) + (FAST ? 0 : 500);
     }
     if (app.aiTimer) return;
     const wait = Math.max(aiThink(), (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700), (app.capEnd || 0) - Date.now());
@@ -309,6 +309,23 @@
     };
     step();
   }
+  function flyPlayed(lm) {
+    const target = document.querySelector('#table .card.incoming'); if (!target) return;
+    const base = app.mySeat === null ? 0 : app.mySeat, r = (lm.seat - base + 4) % 4;
+    const fromEl = r === 0 && app.mySeat !== null ? $('hand') : $('seat-' + ['bottom', 'right', 'top', 'left'][r]);
+    const from = fromEl.getBoundingClientRect(), to = target.getBoundingClientRect();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = cardHtml(lm.card, 'flycard');
+    const el = tmp.firstChild;
+    el.style.left = (from.left + from.width / 2 - to.width / 2) + 'px';
+    el.style.top = (from.top + from.height / 2 - to.height / 2) + 'px';
+    el.style.width = to.width + 'px'; el.style.height = to.height + 'px';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.transform = `translate(${to.left - (from.left + from.width / 2 - to.width / 2)}px, ${to.top - (from.top + from.height / 2 - to.height / 2)}px)`;
+    }));
+    setTimeout(() => el.remove(), FLY + 30);
+  }
   function flyCard(seat) {
     const base = app.mySeat === null ? 0 : app.mySeat;
     const pos = ['bottom', 'right', 'top', 'left'][(seat - base + 4) % 4];
@@ -349,28 +366,40 @@
       el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${backs}`;
     }
     // table
-    // Prise au ralenti : on montre d'abord la carte posée à côté des cartes
-    // qu'elle va prendre, puis les cartes ramassées s'effacent.
+    // Chaque carte jouée part de la place du joueur et vole jusqu'à la table (étape 0).
+    // S'il y a prise, elle reste posée à côté des cartes visées (étape 1),
+    // puis les cartes ramassées s'effacent (étape 2).
     const lm = v.lastMove;
     if (lm && lm.seq !== app.moveSeen) {
+      const firstSight = app.moveSeen === undefined;
       app.moveSeen = lm.seq;
-      if (lm.capturedCards && (lm.captured.length || lm.bonte) && !app.anim) {
-        clearTimeout(app.capTimer1); clearTimeout(app.capTimer2);
-        app.cap = { seq: lm.seq, stage: 1 };
-        app.capTimer1 = setTimeout(() => { if (app.cap && app.cap.seq === lm.seq) { app.cap.stage = 2; renderGame(); } }, CAP_SHOW);
-        app.capTimer2 = setTimeout(() => { if (app.cap && app.cap.seq === lm.seq) { app.cap = null; renderGame(); } }, CAP_SHOW + CAP_TAKE);
-      } else app.cap = null;
+      clearTimeout(app.capTimer0); clearTimeout(app.capTimer1); clearTimeout(app.capTimer2);
+      app.cap = null;
+      if (!firstSight && !app.anim) {
+        const capture = !!(lm.capturedCards && (lm.captured.length || lm.bonte));
+        const c = app.cap = { seq: lm.seq, stage: 0, capture };
+        const done = () => { if (app.cap === c) { app.cap = null; renderGame(); } };
+        app.capTimer0 = setTimeout(() => { if (app.cap === c) { if (capture) { c.stage = 1; renderGame(); } else done(); } }, FLY);
+        if (capture) {
+          app.capTimer1 = setTimeout(() => { if (app.cap === c) { c.stage = 2; renderGame(); } }, FLY + CAP_SHOW);
+          app.capTimer2 = setTimeout(done, FLY + CAP_SHOW + CAP_TAKE);
+        }
+        app.flyPending = lm;
+      }
     }
     let tableCards = v.table, mark = {};
-    if (app.cap && lm && app.cap.seq === lm.seq) {
-      tableCards = (lm.tableBefore || v.table.concat(lm.capturedCards)).concat([lm.card]);
-      const cls = app.cap.stage === 1 ? 'target' : 'taken';
-      lm.capturedCards.forEach(c => (mark[c.id] = cls));
-      mark[lm.card.id] = app.cap.stage === 1 ? 'fresh played' : 'taken';
+    const cap = app.cap && lm && app.cap.seq === lm.seq ? app.cap : null;
+    if (cap) {
+      if (cap.capture) {
+        tableCards = (lm.tableBefore || v.table.concat(lm.capturedCards)).concat([lm.card]);
+        lm.capturedCards.forEach(c => (mark[c.id] = cap.stage === 2 ? 'taken' : 'target'));
+      }
+      mark[lm.card.id] = cap.stage === 0 ? 'incoming' : cap.stage === 1 ? 'fresh played' : 'taken';
     } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
-    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (app.cap && lm && app.cap.seq === lm.seq && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0)} cartes</span>`).join('')}</div>`;
+    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0)} cartes</span>`).join('')}</div>`;
+    if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending); app.flyPending = null; }
     // moi
-    const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim;
+    const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim && !(app.cap && app.cap.capture);
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
     else $('hand').innerHTML = '<span class="tag">Tu regardes en spectateur</span>';
     // distributeur

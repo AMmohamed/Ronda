@@ -239,8 +239,12 @@
       addPoints(st, st.lastCapturer, with12 ? 10 : 5, with12 ? 'dernière prise contre le distributeur, avec un 12' : 'dernière prise contre le distributeur');
       if (st.phase === 'gameOver') return;
     }
-    const threshold = st.n === 3 ? 13 : 20;
-    const summary = st.piles.map((p, t) => ({ team: t, name: teamName(st, t), cards: p.length, pts: Math.max(0, p.length - threshold) }));
+    // L'équipe qui a le plus de cartes marque la différence avec l'autre équipe.
+    const most = Math.max(...st.piles.map(p => p.length));
+    const summary = st.piles.map((p, t) => {
+      const others = Math.max(...st.piles.filter((_, u) => u !== t).map(q => q.length));
+      return { team: t, name: teamName(st, t), cards: p.length, pts: p.length === most && p.length > others ? p.length - others : 0 };
+    });
     st.handSummary = summary;
     summary.forEach(s => {
       if (s.pts) { st.scores[s.team] += s.pts; log(st, s.name + ' : ' + s.cards + ' cartes (+' + s.pts + ')', 'points'); }

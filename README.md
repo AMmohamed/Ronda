@@ -28,5 +28,8 @@ Le distributeur change à chaque donne. Avant chaque distribution (4 cartes chac
 Les cartes sont prises une par une sur le paquet : la méthode change vraiment qui reçoit quoi.
 D'une donne à l'autre, les cartes ramassées sont reprises sans être mélangées : seul le dmss les mélange.
 
+## Compte des cartes
+En fin de donne, l'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe (ex. 24 contre 16 : 8 points).
+
 ## Score en Rchoom
 Un bâtonnet vaut 5 points, une pierre vaut 1 point. La partie se joue en 41 points.
