@@ -124,7 +124,8 @@
     if (st.deck.length && per < 3) st.table.push(...st.deck.splice(0));
     st.lastPlay = null;
     st.phase = 'playing';
-    st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo };
+    st.dealSeq = (st.dealSeq || 0) + 1;
+    st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo, per, order, dealer: seat, seq: st.dealSeq };
     log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'deal');
     announce(st);
   }
@@ -262,7 +263,7 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, log: st.log.slice(-12), handSummary: st.handSummary,
+      lastMove: st.lastMove || null, lastDeal: st.lastDeal || null, log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
     };
   }
