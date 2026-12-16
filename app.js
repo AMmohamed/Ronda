@@ -187,6 +187,7 @@
     broadcast();
   }
   function createTable(solo) {
+    if (!isOwner()) { toast("Seul l'organisateur peut lancer une partie"); return; }
     const name = getName(); if (!name) return;
     app.name = name; app.role = solo ? 'solo' : 'host'; app.code = newCode();
     setupSeats();
@@ -424,12 +425,48 @@
     if (document.visibilityState === 'visible' && app.peer && app.peer.disconnected && !app.peer.destroyed) { try { app.peer.reconnect(); } catch (e) { /* ignoré */ } }
   });
 
+  // ---------- organisateur ----------
+  // Seul l'organisateur (Med) peut créer une table ou lancer une partie.
+  // Son téléphone est reconnu une fois pour toutes après le code organisateur
+  // (ou le lien ?owner=CODE ouvert une seule fois). On ne garde ici que
+  // l'empreinte SHA-256 du code, jamais le code lui-même.
+  const OWNER_HASH = '7a37ab08f82273d2e71d11740c29a71b4801c5baa617565c396d8c86cf0780e2';
+  async function sha256(t) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function tryOwner(code) {
+    const ok = (await sha256(String(code || '').trim().toUpperCase())) === OWNER_HASH;
+    if (ok) localStorage.setItem('ronda.owner', OWNER_HASH);
+    return ok;
+  }
+  function isOwner() { return localStorage.getItem('ronda.owner') === OWNER_HASH; }
+  function applyOwner() {
+    const own = isOwner(), joining = !!new URLSearchParams(location.search).get('table');
+    $('createPanel').style.display = own && !joining ? '' : 'none';
+    $('ownerLink').style.display = own || joining ? 'none' : '';
+    if (!own && !joining) $('netWarn').textContent = "Pour jouer, ouvre le lien d'invitation envoyé par l'organisateur, ou tape le code de sa table.";
+  }
+  $('btnOwner').onclick = e => { e.preventDefault(); $('ownerPanel').style.display = ''; $('ownerCode').focus(); };
+  $('btnOwnerOk').onclick = async () => {
+    if (await tryOwner($('ownerCode').value)) { $('ownerPanel').style.display = 'none'; $('netWarn').textContent = ''; toast('Téléphone reconnu : tu peux créer des tables'); applyOwner(); }
+    else toast('Code incorrect');
+  };
+
   // ---------- démarrage ----------
   $('name').value = localStorage.getItem('ronda.name') || '';
   if (typeof Peer === 'undefined') {
     $('btnCreate').disabled = true; $('btnJoin').disabled = true;
-    $('netWarn').textContent = 'Le module de connexion ne s\'est pas chargé (pas d\'Internet ?). Le jeu solo contre l\'IA reste disponible.';
+    $('netWarn').textContent = 'Le module de connexion ne s\'est pas chargé (pas d\'Internet ?).';
   }
+  (async () => {
+    const params = new URLSearchParams(location.search), oc = params.get('owner');
+    if (oc) {
+      toast((await tryOwner(oc)) ? 'Téléphone reconnu : tu peux créer des tables' : 'Code organisateur incorrect');
+      params.delete('owner'); history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : ''));
+    }
+    applyOwner();
+  })();
   const qs = new URLSearchParams(location.search).get('table');
   if (qs) {
     $('joinCode').value = qs.toUpperCase();
