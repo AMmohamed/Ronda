@@ -10,7 +10,9 @@
   const SUIT_ICON = { oros: '🪙', copas: '🏆', espadas: '🗡️', bastos: '🪵' };
   const SUIT_NAME = { oros: 'Oros', copas: 'Copas', espadas: 'Espadas', bastos: 'Bastos' };
   const FAST = new URLSearchParams(location.search).has('fast'); // tests automatiques
-  const AI_DELAY = FAST ? 20 : 900, NEXT_HAND_DELAY = FAST ? 150 : 4500;
+  const AI_DELAY = FAST ? 20 : 900,
+  // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
+  aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 4500;
   const DEAL_STEP = FAST ? 5 : 260; // une carte toutes les 260 ms pendant la distribution
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
   // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
@@ -116,7 +118,7 @@
       app.animEnd = Date.now() + g.lastDeal.per * g.n * DEAL_STEP + 500;
     }
     if (app.aiTimer) return;
-    const wait = Math.max(AI_DELAY, (app.animEnd || 0) - Date.now());
+    const wait = Math.max(aiThink(), (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700));
     if (g.phase === 'playing' && !isHumanTurn(g.turn)) {
       app.aiTimer = setTimeout(() => {
         app.aiTimer = null;
@@ -130,7 +132,7 @@
         if (g !== app.game || g.phase !== 'dealing' || isHumanTurn(g.dealer)) return broadcast();
         R.aiDeal(g);
         broadcast();
-      }, AI_DELAY * 1.5);
+      }, FAST ? 30 : 2000 + Math.random() * 1500);
     } else if (g.phase === 'handEnd' && !app.handTimer) {
       app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
     }
