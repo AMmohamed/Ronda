@@ -38,14 +38,29 @@
   .rchoom .stone { width:9px; height:8px; border-radius:50% 45% 50% 40%; background:radial-gradient(circle at 35% 35%,#e5e2dc,#8f8a82); box-shadow:0 1px 1px rgba(0,0,0,.4); }
   .rchoom .zero { opacity:.5; }
   .overlay .rchoom { justify-content:center; margin:6px auto; }
+  .board { display:grid; grid-template-columns:76px 1fr 76px; grid-template-rows:auto auto auto; grid-template-areas:". top ." "left table right" ". bottom ."; gap:6px; align-items:center; margin-top:8px; }
+  .seatbox { text-align:center; padding:6px 4px; border-radius:12px; background:rgba(0,0,0,.25); border:2px solid transparent; font-size:13px; }
+  .seatbox.top { grid-area:top; justify-self:center; min-width:120px; } .seatbox.bottom { grid-area:bottom; justify-self:center; min-width:120px; }
+  .seatbox.left { grid-area:left; } .seatbox.right { grid-area:right; }
+  .seatbox.teamA { box-shadow: inset 0 -3px 0 #f2c14e; } .seatbox.teamB { box-shadow: inset 0 -3px 0 #e86a5a; }
+  .seatbox.turn { border-color:var(--gold); background:rgba(242,193,78,.18); }
+  .seatbox .nm { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .seatbox .meta { font-size:11px; opacity:.8; }
+  .seatbox.left .backs, .seatbox.right .backs { flex-wrap:wrap; height:auto; gap:2px; } .seatbox.left .back, .seatbox.right .back { margin-left:0; }
+  .seatbox.left .nm, .seatbox.right .nm { white-space:normal; word-break:break-word; }
+  .dealer { display:inline-block; background:var(--gold); color:#222; border-radius:50%; width:18px; height:18px; line-height:18px; font-size:11px; }
+  .tablezone { grid-area:table; }
+  .felt { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-content:center; min-height:150px; }
+  .empty { opacity:.5; font-size:13px; }
+  .piles { display:flex; justify-content:space-between; font-size:11px; opacity:.8; margin-top:6px; }
+  .dealpanel { text-align:center; margin-top:8px; } .dealpanel button { font-size:14px; padding:10px 12px; }
   .opps { display:flex; justify-content:space-around; gap:8px; margin:12px 0; }
   .opp { text-align:center; padding:8px 10px; border-radius:12px; background:rgba(0,0,0,.2); min-width:92px; border:2px solid transparent; }
   .opp.turn, .me.turn { border-color:var(--gold); box-shadow:0 0 14px rgba(242,193,78,.5); }
   .opp .nm { font-weight:600; font-size:14px; } .opp .meta { font-size:12px; opacity:.8; }
   .backs { display:flex; justify-content:center; margin-top:4px; height:26px; }
   .back { width:18px; height:26px; border-radius:3px; background:repeating-linear-gradient(45deg,#8b1e2d,#8b1e2d 3px,#a8323f 3px,#a8323f 6px); border:1px solid #fff; margin-left:-6px; }
-  .tablezone { min-height:190px; border-radius:18px; border:2px dashed rgba(255,255,255,.2); display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-content:center; padding:12px; position:relative; }
-  .deck { position:absolute; left:10px; top:10px; font-size:12px; opacity:.8; }
+  .tablezone { min-height:200px; border-radius:50% / 30%; background:radial-gradient(ellipse at center,#1d7d4c,#0e5233); border:6px solid #6b4423; box-shadow: inset 0 0 20px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.4); padding:22px 14px 14px; position:relative; }
+  .deck { position:absolute; left:0; right:0; top:6px; text-align:center; font-size:11px; opacity:.8; }
   .card { width:62px; height:92px; border-radius:8px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:5px 0; box-shadow:0 2px 6px rgba(0,0,0,.35); font-weight:700; user-select:none; position:relative; transition: transform .15s; }
   .card .v { font-size:22px; } .card .s { font-size:28px; line-height:1; } .card .n { font-size:9px; font-weight:500; opacity:.7; text-transform:uppercase; }
   .card.oros { color:#a66b00; } .card.copas { color:#b3122a; } .card.espadas { color:#1a4fa0; } .card.bastos { color:#2f7a2f; }
@@ -59,6 +74,7 @@
   .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--gold); color:#222; font-weight:700; padding:10px 18px; border-radius:30px; box-shadow:0 4px 16px rgba(0,0,0,.4); display:none; z-index:10; }
   .overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:5; }
   .overlay .panel { background:#0c4a2c; max-width:380px; width:90%; text-align:center; }
+  .felt .card { width:46px; height:68px; } .felt .card .v { font-size:16px; } .felt .card .s { font-size:18px; } .felt .card .n { display:none; }
   @media (max-width:420px) { .card { width:54px; height:82px; } .card .v { font-size:19px; } .card .s { font-size:24px; } }
 </style>
 </head>
@@ -74,11 +90,8 @@
     <input id="name" maxlength="14" placeholder="Ex. Med">
   </div>
   <div class="panel" id="createPanel">
-    <label>Nombre de places à la table</label>
-    <div class="row seg" id="seatSeg">
-      <button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="sel">4 (équipes)</button>
-    </div>
-    <p class="hint">Les places sans joueur seront jouées par l'IA.</p>
+    <div class="row seg" id="seatSeg" style="display:none"><button data-n="4" class="sel">4</button></div>
+    <p class="hint">4 joueurs en deux équipes. Les places sans joueur sont jouées par l'IA.</p>
     <div class="row">
       <button id="btnCreate">Créer une table et inviter</button>
       <button class="ghost" id="btnSolo">Jouer seul contre l'IA</button>
@@ -129,10 +142,22 @@
     <div class="scores" id="scores"></div>
     <button class="wa" id="btnCall" style="padding:8px 12px">Appel</button>
   </div>
-  <div class="opps" id="opps"></div>
-  <div class="tablezone" id="table"><div class="deck" id="deck"></div></div>
+  <div class="board">
+    <div class="seatbox top" id="seat-top"></div>
+    <div class="seatbox left" id="seat-left"></div>
+    <div class="tablezone" id="table"></div>
+    <div class="seatbox right" id="seat-right"></div>
+    <div class="seatbox bottom" id="seat-bottom"></div>
+  </div>
   <div class="status" id="status"></div>
-  <div class="me" id="me"></div>
+  <div class="panel dealpanel" id="dealPanel" style="display:none">
+    <div id="dealTitle" style="font-weight:600;margin-bottom:8px"></div>
+    <div class="row" style="justify-content:center">
+      <button class="ghost" id="btnDmss">Dmss (mélanger)</button>
+      <button id="btnDealEquipe">Moi, partenaire, droite, gauche</button>
+      <button id="btnDealSens">Une à chacun, sens inverse des aiguilles</button>
+    </div>
+  </div>
   <div class="hand" id="hand"></div>
   <div class="log" id="log"></div>
   <div class="row" style="justify-content:center;margin-top:10px">

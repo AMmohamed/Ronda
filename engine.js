@@ -70,34 +70,68 @@
   }
 
   function startHand(st, rnd) {
-    rnd = rnd || Math.random;
+    st.rnd = rnd || st.rnd || Math.random;
     st.handNo++;
     st.dealer = (st.dealer + 1) % st.n;
-    // La table est vide au départ.
+    // On reprend les cartes ramassées dans l'ordre (tas de l'équipe A puis de l'équipe B),
+    // sans les mélanger : seul le « dmss » du distributeur mélange. Première donne : paquet mélangé.
+    const prev = st.piles ? st.piles.flat() : [];
+    st.deck = prev.length === 40 ? prev : shuffle(newDeck(), st.rnd);
     st.table = [];
-    st.deck = shuffle(newDeck(), rnd);
     st.dealNo = 0;
     st.hands = [...Array(st.n)].map(() => []);
     st.piles = [...Array(st.nTeams)].map(() => []);
     st.lastPlay = null;
     st.lastCapturer = null;
     st.turn = (st.dealer + 1) % st.n;
-    st.phase = 'playing';
     st.handSummary = null;
-    log(st, 'Donne n°' + st.handNo, 'deal');
+    log(st, 'Donne n°' + st.handNo + ' : ' + st.names[st.dealer] + ' distribue', 'deal');
     dealRound(st);
   }
 
-  // 4 cartes chacun à la première distribution, puis 3. S'il ne reste pas assez
-  // pour 3 chacun, on partage ce qui reste ; une carte en trop va sur la table.
+  // Avant chaque distribution, le distributeur peut faire « dmss » (mélanger)
+  // puis choisit comment distribuer. Les places tournent dans le sens inverse
+  // des aiguilles d'une montre : seat+1 est à droite, seat+2 en face, seat+3 à gauche.
+  const DEAL_METHODS = {
+    equipe: { label: 'Moi, mon partenaire, droite, gauche', order: d => [d, d + 2, d + 1, d + 3] },
+    sens: { label: 'Une à chacun, sens inverse des aiguilles', order: d => [d + 1, d + 2, d + 3, d] },
+  };
+
   function dealRound(st) {
+    st.phase = 'dealing';
+    st.dmssDone = false;
+  }
+
+  function dmss(st, seat) {
+    if (st.phase !== 'dealing' || seat !== st.dealer) throw new Error("Ce n'est pas toi qui distribues");
+    shuffle(st.deck, st.rnd || Math.random);
+    st.dmssDone = true;
+    log(st, st.names[seat] + ' fait dmss (mélange les cartes)', 'deal');
+  }
+
+  // 4 cartes chacun à la première distribution, puis 3. Les cartes sont prises
+  // une par une sur le dessus du paquet, dans l'ordre choisi : la méthode change
+  // donc vraiment qui reçoit quelle carte.
+  function deal(st, seat, method) {
+    if (st.phase !== 'dealing' || seat !== st.dealer) throw new Error("Ce n'est pas toi qui distribues");
+    const m = DEAL_METHODS[method];
+    if (!m) throw new Error('Méthode inconnue');
     st.dealNo++;
     const per = Math.min(st.dealNo === 1 ? 4 : 3, Math.floor(st.deck.length / st.n));
-    for (let i = 0; i < st.n; i++) st.hands[i] = st.deck.splice(0, per);
-    if (per < 3 && st.deck.length) st.table.push(...st.deck.splice(0));
-    if (per === 0) { endHand(st); return; }
+    const order = m.order(seat).map(x => x % st.n);
+    for (let r = 0; r < per; r++) for (const p of order) st.hands[p].push(st.deck.shift());
+    if (st.deck.length && per < 3) st.table.push(...st.deck.splice(0));
     st.lastPlay = null;
+    st.phase = 'playing';
+    st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo };
+    log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'deal');
     announce(st);
+  }
+
+  function aiDeal(st, rnd) {
+    rnd = rnd || Math.random;
+    if (rnd() < 0.5) dmss(st, st.dealer);
+    deal(st, st.dealer, rnd() < 0.5 ? 'equipe' : 'sens');
   }
 
   // Ronda (paire) = 1 point, Tringa (brelan) = 5 points. La plus forte annonce gagne
@@ -212,7 +246,7 @@
   function viewFor(st, seat) {
     return {
       n: st.n, teamOf: st.teamOf, nTeams: st.nTeams, names: st.names, scores: st.scores, target: st.target,
-      phase: st.phase, winner: st.winner, turn: st.turn, dealer: st.dealer, handNo: st.handNo,
+      phase: st.phase, winner: st.winner, turn: st.turn, dealer: st.dealer, handNo: st.handNo, dealNo: st.dealNo, dmssDone: !!st.dmssDone,
       table: st.table, deckCount: st.deck.length,
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
@@ -247,6 +281,6 @@
     return best.id;
   }
 
-  const api = { VALUES, SUITS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName };
+  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

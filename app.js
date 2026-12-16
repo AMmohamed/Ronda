@@ -88,6 +88,13 @@
         R.play(g, g.turn, R.aiChoose(g, g.turn));
         broadcast();
       }, AI_DELAY);
+    } else if (g.phase === 'dealing' && !isHumanTurn(g.dealer)) {
+      app.aiTimer = setTimeout(() => {
+        app.aiTimer = null;
+        if (g !== app.game || g.phase !== 'dealing' || isHumanTurn(g.dealer)) return broadcast();
+        R.aiDeal(g);
+        broadcast();
+      }, AI_DELAY * 1.5);
     } else if (g.phase === 'handEnd' && !app.handTimer) {
       app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
     }
@@ -96,6 +103,12 @@
     const g = app.game;
     if (!g || g.phase !== 'playing' || g.turn !== seat || !isHumanTurn(seat)) return;
     try { R.play(g, seat, cardId); } catch (e) { return; }
+    broadcast();
+  }
+  function hostDeal(seat, action, method) {
+    const g = app.game;
+    if (!g || g.phase !== 'dealing' || g.dealer !== seat || !isHumanTurn(seat)) return;
+    try { if (action === 'dmss') { if (!g.dmssDone) R.dmss(g, seat); } else R.deal(g, seat, method); } catch (e) { return; }
     broadcast();
   }
   function startGame() {
@@ -157,6 +170,7 @@
         entry.lastSeen = Date.now();
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'hello') onHello(entry, msg);
+        else if (msg.t === 'dmss' || msg.t === 'deal') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostDeal(seat, msg.t, String(msg.method)); }
         else if (msg.t === 'play') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostPlay(seat, String(msg.cardId)); }
       });
       conn.on('close', () => onGuestGone(entry));
@@ -210,7 +224,7 @@
     $('lobbyCode').textContent = L.code;
     const isHost = app.role === 'host';
     $('lobbyRole').textContent = isHost ? 'Hôte' : app.mySeat !== null ? 'Joueur' : 'Spectateur';
-    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}</span><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'}${L.seatsN === 4 ? ' · équipe ' + (i % 2 ? 'B' : 'A') : ''}</span></div>`).join('');
+    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}</span><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'}${' · équipe ' + (i % 2 ? 'B' : 'A')}</span></div>`).join('');
     $('specList').textContent = L.spectators.length ? L.spectators.join(', ') : 'Aucun';
     $('btnStart').style.display = isHost ? '' : 'none';
     $('waPanel').style.display = isHost ? '' : 'none';
@@ -222,29 +236,39 @@
     const v = app.view, L = app.lobby, me = app.mySeat;
     // scores
     $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score"><div class="who">${esc(n)} <small>${v.scores[t]}/${v.target}</small></div>${rchoom(v.scores[t])}</div>`).join('');
-    // adversaires (dans l'ordre du jeu, en partant de moi)
-    const start = me === null ? 0 : me + 1, others = [];
-    for (let k = 0; k < v.n; k++) { const i = (start + k) % v.n; if (i !== me) others.push(i); }
-    $('opps').innerHTML = others.map(i => {
-      const team = v.n === 4 ? (v.teamOf[i] === (me === null ? 0 : v.teamOf[me]) && me !== null ? 'partenaire' : 'adversaire') : '';
-      const backs = Array.from({ length: v.handCounts[i] }, () => '<div class="back"></div>').join('');
-      return `<div class="opp ${v.turn === i && v.phase === 'playing' ? 'turn' : ''}"><div class="nm">${esc(v.names[i])}</div><div class="meta">${team}${team ? ' · ' : ''}${L.seats[i] && !L.seats[i].human ? 'IA' : L.seats[i] && !L.seats[i].connected ? 'IA en remplacement' : 'en ligne'}</div><div class="backs">${backs}</div></div>`;
-    }).join('');
+    // Places autour de la table : moi en bas, puis à droite, en face, à gauche
+    // (sens inverse des aiguilles d'une montre, comme l'ordre du jeu).
+    const base = me === null ? 0 : me;
+    const POS = ['bottom', 'right', 'top', 'left'];
+    const myTeam = v.teamOf[base];
+    for (let r = 0; r < 4; r++) {
+      const i = (base + r) % 4, el = $('seat-' + POS[r]);
+      const s = L.seats[i] || {};
+      const who = s.human ? (s.connected ? '' : 'IA en remplacement') : 'IA';
+      const rel = r === 0 ? (me === null ? '' : 'toi') : r === 2 ? 'partenaire' : 'adversaire';
+      const backs = r === 0 && me !== null ? '' : `<div class="backs">${'<div class="back"></div>'.repeat(v.handCounts[i])}</div>`;
+      el.className = 'seatbox ' + POS[r] + (v.teamOf[i] === myTeam ? ' teamA' : ' teamB') + (v.turn === i && v.phase === 'playing' ? ' turn' : '') + (v.dealer === i && v.phase === 'dealing' ? ' turn' : '');
+      el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${backs}`;
+    }
     // table
     const fresh = v.lastMove && !v.lastMove.captured.length && !v.lastMove.bonte ? v.lastMove.card.id : null;
-    $('table').innerHTML = `<div class="deck">Pioche : ${v.deckCount} · Donne ${v.handNo}</div>` + v.table.map(c => cardHtml(c, c.id === fresh ? 'fresh' : '')).join('');
+    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount} · Donne ${v.handNo}</div><div class="felt">${v.table.map(c => cardHtml(c, c.id === fresh ? 'fresh' : '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t]} cartes</span>`).join('')}</div>`;
     // moi
     const myTurn = me !== null && v.turn === me && v.phase === 'playing';
-    if (me !== null) {
-      $('me').className = 'me' + (myTurn ? ' turn' : '');
-      $('me').innerHTML = `<b>${esc(v.names[me])}</b> · ${v.n === 4 ? 'ton équipe a ' + v.pileCounts[v.teamOf[me]] : 'tu as ' + v.pileCounts[v.teamOf[me]]} cartes ramassées`;
-      $('hand').innerHTML = (v.hand || []).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
-    } else {
-      $('me').className = 'me'; $('me').innerHTML = '<span class="tag">Tu regardes en spectateur</span>'; $('hand').innerHTML = '';
+    if (me !== null) $('hand').innerHTML = (v.hand || []).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
+    else $('hand').innerHTML = '<span class="tag">Tu regardes en spectateur</span>';
+    // distributeur
+    const iDeal = me !== null && v.phase === 'dealing' && v.dealer === me;
+    $('dealPanel').style.display = iDeal ? '' : 'none';
+    if (iDeal) {
+      $('btnDmss').disabled = v.dmssDone;
+      $('btnDmss').textContent = v.dmssDone ? 'Dmss fait' : 'Dmss (mélanger)';
+      $('dealTitle').textContent = `Tu distribues ${v.dealNo === 0 ? 4 : 3} cartes chacun`;
     }
     // statut
     let status = '';
     if (v.phase === 'playing') status = myTurn ? 'À toi de jouer' : v.names[v.turn] + ' joue…';
+    else if (v.phase === 'dealing') status = iDeal ? 'À toi de distribuer' : v.names[v.dealer] + ' distribue…';
     else if (v.phase === 'handEnd') status = 'Fin de la donne, la suivante arrive…';
     else if (v.phase === 'gameOver') status = v.teamNames[v.winner] + (v.n === 4 ? ' gagnent !' : ' gagne !');
     $('status').textContent = status;
@@ -281,6 +305,13 @@
     app.seatsN = +b.dataset.n;
     document.querySelectorAll('#seatSeg button').forEach(x => x.classList.toggle('sel', x === b));
   });
+  function dealAction(action, method) {
+    if (app.role === 'guest') app.hostConn && app.hostConn.send({ t: action, method });
+    else hostDeal(0, action, method);
+  }
+  $('btnDmss').onclick = () => dealAction('dmss');
+  $('btnDealEquipe').onclick = () => dealAction('deal', 'equipe');
+  $('btnDealSens').onclick = () => dealAction('deal', 'sens');
   $('btnCreate').onclick = () => createTable(false);
   $('btnSolo').onclick = () => createTable(true);
   $('btnJoin').onclick = () => joinTable($('joinCode').value);
