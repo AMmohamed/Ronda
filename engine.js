@@ -83,6 +83,7 @@
     st.piles = [...Array(st.nTeams)].map(() => []);
     st.lastPlay = null;
     st.lastCapturer = null;
+    st.lastCaptureValue = null;
     st.turn = (st.dealer + 1) % st.n;
     st.handSummary = null;
     log(st, 'Donne n°' + st.handNo + ' : ' + st.names[st.dealer] + ' distribue', 'deal');
@@ -204,6 +205,7 @@
       st.table = st.table.filter(c => !ids.has(c.id));
       st.piles[team].push(card, ...ev.captured);
       st.lastCapturer = seat;
+      st.lastCaptureValue = card.v;
       log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : ''), 'play');
     } else {
       st.table.push(card);
@@ -220,11 +222,20 @@
     return ev;
   }
 
+  // Fin de donne : le dernier à avoir pris ramasse la table. Normalement c'est
+  // l'équipe du distributeur. Si c'est l'équipe adverse, elle gagne 5 points,
+  // ou 10 points si sa dernière prise s'est faite avec un 12.
   function endHand(st) {
-    if (st.table.length && st.lastCapturer !== null) {
-      st.piles[st.teamOf[st.lastCapturer]].push(...st.table);
-      log(st, st.names[st.lastCapturer] + ' ramasse les cartes restantes', 'info');
+    const taker = st.lastCapturer !== null ? st.lastCapturer : st.dealer;
+    if (st.table.length) {
+      st.piles[st.teamOf[taker]].push(...st.table);
+      log(st, st.names[taker] + ' ramasse les cartes restantes', 'info');
       st.table = [];
+    }
+    if (st.lastCapturer !== null && st.teamOf[st.lastCapturer] !== st.teamOf[st.dealer]) {
+      const with12 = st.lastCaptureValue === 12;
+      addPoints(st, st.lastCapturer, with12 ? 10 : 5, with12 ? 'dernière prise contre le distributeur, avec un 12' : 'dernière prise contre le distributeur');
+      if (st.phase === 'gameOver') return;
     }
     const threshold = st.n === 3 ? 13 : 20;
     const summary = st.piles.map((p, t) => ({ team: t, name: teamName(st, t), cards: p.length, pts: Math.max(0, p.length - threshold) }));
