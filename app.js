@@ -15,11 +15,30 @@
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
   // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
   const SIGNAL = new URLSearchParams(location.search).get('signal');
-  function peerOpts() {
-    if (!SIGNAL) return {};
-    const [host, port] = SIGNAL.split(':');
-    return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' };
+  // Serveurs ICE : STUN pour la connexion directe, et un relais TURN gratuit
+  // (Open Relay de Metered, 20 Go/mois, sans inscription) pour les réseaux
+  // mobiles 4G/5G où la connexion directe échoue souvent.
+  const TURN_HOST = 'staticauth.openrelay.metered.ca', TURN_SECRET = 'openrelayprojectsecret';
+  async function iceServers() {
+    const list = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
+    try {
+      const user = Math.floor(Date.now() / 1000) + 24 * 3600 + ':ronda';
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(TURN_SECRET), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(user));
+      const credential = btoa(String.fromCharCode(...new Uint8Array(sig)));
+      list.push({ urls: [`turn:${TURN_HOST}:80`, `turn:${TURN_HOST}:80?transport=tcp`, `turn:${TURN_HOST}:443`, `turns:${TURN_HOST}:443?transport=tcp`], username: user, credential });
+    } catch (e) { /* pas de relais : la connexion directe reste possible */ }
+    return list;
   }
+  async function peerOpts() {
+    const opts = { config: { iceServers: await iceServers() } };
+    if (SIGNAL) {
+      const [host, port] = SIGNAL.split(':');
+      Object.assign(opts, { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' });
+    }
+    return opts;
+  }
+  const CONNECT_TIMEOUT = 20000;
 
   const app = {
     role: null, name: '', code: '', seatsN: 4,
@@ -48,14 +67,17 @@
 
   // ---------- WhatsApp ----------
   function waGroupLink() { return (app.lobby && app.lobby.waGroup) || ''; }
+  // WhatsApp ne permet à aucune appli de lancer l'appel : on ouvre le groupe
+  // (ou WhatsApp pour choisir la discussion) et chacun appuie sur « appeler ».
   function openCall() {
     const g = waGroupLink();
-    if (g) window.open(g, '_blank');
-    else { window.open('https://wa.me/', '_blank'); toast("Ajoute le lien du groupe WhatsApp dans le salon"); }
+    if (g) { location.href = g; return; }
+    toast(app.role === 'guest' ? "L'hôte n'a pas mis de lien de groupe : choisis la discussion dans WhatsApp" : 'Astuce : colle le lien du groupe WhatsApp dans le salon');
+    setTimeout(() => { location.href = 'https://wa.me/?text=' + encodeURIComponent('On lance l\'appel pour la Ronda ?'); }, 900);
   }
   function shareWa() {
     const txt = `On joue à la Ronda ? Rejoins ma table : ${inviteLink()} (code ${app.code})`;
-    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    location.href = 'https://wa.me/?text=' + encodeURIComponent(txt);
   }
 
   // ---------- hôte ----------
@@ -164,12 +186,14 @@
     if (solo) { app.lobby = lobbyInfo(); startGame(); return; }
     openHostPeer();
   }
-  function openHostPeer() {
+  async function openHostPeer() {
     $('lobbyMsg').textContent = 'Ouverture de la table…';
     show('lobby');
-    const peer = new Peer(PREFIX + app.code, peerOpts());
+    const peer = new Peer(PREFIX + app.code, await peerOpts());
     app.peer = peer;
-    peer.on('open', () => { $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien.'; broadcast(); });
+    const timer = setTimeout(() => { if (!peer.open) connFailed('Impossible d\'ouvrir la table : le service de mise en relation ne répond pas.'); }, CONNECT_TIMEOUT);
+    peer.on('open', () => {
+      clearTimeout(timer); $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien.'; broadcast(); });
     peer.on('connection', conn => {
       const entry = { conn, clientId: null, name: '', lastSeen: Date.now() };
       app.conns.set(conn.peer, entry);
@@ -185,7 +209,7 @@
     });
     peer.on('error', err => {
       if (err.type === 'unavailable-id') { peer.destroy(); app.code = newCode(); openHostPeer(); return; }
-      $('lobbyMsg').textContent = 'Problème de connexion : ' + err.type;
+      connFailed('Problème de connexion (' + err.type + ').');
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignoré */ } });
     // Un invité qui ferme l'appli n'envoie pas toujours de « close » : on surveille ses signes de vie.
@@ -196,18 +220,31 @@
   }
 
   // ---------- invité ----------
-  function joinTable(code) {
+  // Échec de connexion : message clair + bouton pour réessayer.
+  function connFailed(text) {
+    if (app.connected) return;
+    $('lobbyMsg').innerHTML = esc(text) + '<br><button id="btnRetry" style="margin-top:10px">Réessayer</button>';
+    $('btnRetry').onclick = () => location.reload();
+  }
+  async function joinTable(code) {
     const name = getName(); if (!name) return;
     code = (code || '').trim().toUpperCase();
     if (code.length !== 6) { toast('Le code fait 6 caractères'); return; }
     app.name = name; app.role = 'guest'; app.code = code;
+    // Tant que l'hôte n'a pas répondu, l'invité ne voit pas les boutons de l'hôte.
+    $('lobbyCode').textContent = code; $('lobbyRole').textContent = 'Invité';
+    ['btnStart', 'waPanel', 'btnShareWa'].forEach(id => ($(id).style.display = 'none'));
     show('lobby'); $('lobbyMsg').textContent = 'Connexion à la table…';
-    const peer = new Peer(peerOpts());
+    const peer = new Peer(await peerOpts());
     app.peer = peer;
+    setTimeout(() => connFailed(peer.open
+      ? "La table ne répond pas. L'hôte a peut-être fermé l'appli, ou le réseau bloque la connexion (essaie en wifi)."
+      : 'Le service de mise en relation ne répond pas. Vérifie ta connexion Internet.'), CONNECT_TIMEOUT);
     peer.on('open', () => {
       const conn = peer.connect(PREFIX + code, { reliable: true });
       app.hostConn = conn;
       conn.on('open', () => {
+        app.connected = true;
         conn.send({ t: 'hello', name: app.name, clientId: app.clientId });
         setInterval(() => { if (conn.open) conn.send({ t: 'ping' }); }, 2000);
       });
@@ -215,7 +252,8 @@
       conn.on('close', () => { toast("L'hôte a fermé la table"); $('lobbyMsg').textContent = "L'hôte a fermé la table."; });
     });
     peer.on('error', err => {
-      $('lobbyMsg').textContent = err.type === 'peer-unavailable' ? 'Table introuvable. Vérifie le code ou demande un nouveau lien.' : 'Problème de connexion : ' + err.type;
+      if (err.type === 'peer-unavailable') { app.connected = false; connFailed("Table introuvable : l'hôte a fermé la table ou le lien est ancien. Demande-lui un nouveau lien."); }
+      else connFailed('Problème de connexion (' + err.type + ').');
     });
   }
 
