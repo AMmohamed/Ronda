@@ -66,6 +66,10 @@
   .card .v { font-size:22px; } .card .s { font-size:28px; line-height:1; } .card .n { font-size:9px; font-weight:500; opacity:.7; text-transform:uppercase; }
   .card.oros { color:#a66b00; } .card.copas { color:#b3122a; } .card.espadas { color:#1a4fa0; } .card.bastos { color:#2f7a2f; }
   .card.fresh { outline:3px solid var(--gold); }
+  .card.played { transform:scale(1.08); }
+  .card.target { box-shadow:0 0 0 3px #7CFC9A, 0 2px 6px rgba(0,0,0,.35); }
+  .card.taken { animation: take .6s ease-in forwards; }
+  @keyframes take { to { opacity:0; transform:scale(.4) translateY(-30px); } }
   .hand { display:flex; gap:8px; justify-content:center; margin-top:14px; min-height:100px; }
   .hand .card.playable { cursor:pointer; } .hand .card.playable:hover, .hand .card.playable:active { transform:translateY(-10px); }
   .me { text-align:center; margin-top:10px; padding:6px; border-radius:12px; border:2px solid transparent; }

@@ -200,7 +200,8 @@
     const ev = evaluate(st, seat, card);
     hand.splice(idx, 1);
     const team = st.teamOf[seat];
-    st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), bonte: ev.bonte, missa: ev.missa, seq: st.seq + 1 };
+    st.moveSeq = (st.moveSeq || 0) + 1;
+    st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), capturedCards: ev.captured.slice(), tableBefore: st.table.slice(), bonte: ev.bonte, missa: ev.missa, seq: st.moveSeq };
     if (ev.takes) {
       const ids = new Set(ev.captured.map(c => c.id));
       st.table = st.table.filter(c => !ids.has(c.id));

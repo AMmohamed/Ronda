@@ -13,6 +13,7 @@
   const AI_DELAY = FAST ? 20 : 900,
   // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
   aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 4500;
+  const CAP_SHOW = FAST ? 10 : 1100, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
   const DEAL_STEP = FAST ? 5 : 260; // une carte toutes les 260 ms pendant la distribution
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
   // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
@@ -117,8 +118,12 @@
       app.hostDealSeen = g.lastDeal.seq;
       app.animEnd = Date.now() + g.lastDeal.per * g.n * DEAL_STEP + 500;
     }
+    if (g.lastMove && g.lastMove.seq !== app.hostMoveSeen) {
+      app.hostMoveSeen = g.lastMove.seq;
+      if (g.lastMove.captured.length || g.lastMove.bonte) app.capEnd = Date.now() + CAP_SHOW + CAP_TAKE + (FAST ? 0 : 500);
+    }
     if (app.aiTimer) return;
-    const wait = Math.max(aiThink(), (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700));
+    const wait = Math.max(aiThink(), (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700), (app.capEnd || 0) - Date.now());
     if (g.phase === 'playing' && !isHumanTurn(g.turn)) {
       app.aiTimer = setTimeout(() => {
         app.aiTimer = null;
@@ -344,8 +349,26 @@
       el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${backs}`;
     }
     // table
-    const fresh = v.lastMove && !v.lastMove.captured.length && !v.lastMove.bonte ? v.lastMove.card.id : null;
-    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${v.table.map(c => cardHtml(c, c.id === fresh ? 'fresh' : '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t]} cartes</span>`).join('')}</div>`;
+    // Prise au ralenti : on montre d'abord la carte posée à côté des cartes
+    // qu'elle va prendre, puis les cartes ramassées s'effacent.
+    const lm = v.lastMove;
+    if (lm && lm.seq !== app.moveSeen) {
+      app.moveSeen = lm.seq;
+      if (lm.capturedCards && (lm.captured.length || lm.bonte) && !app.anim) {
+        clearTimeout(app.capTimer1); clearTimeout(app.capTimer2);
+        app.cap = { seq: lm.seq, stage: 1 };
+        app.capTimer1 = setTimeout(() => { if (app.cap && app.cap.seq === lm.seq) { app.cap.stage = 2; renderGame(); } }, CAP_SHOW);
+        app.capTimer2 = setTimeout(() => { if (app.cap && app.cap.seq === lm.seq) { app.cap = null; renderGame(); } }, CAP_SHOW + CAP_TAKE);
+      } else app.cap = null;
+    }
+    let tableCards = v.table, mark = {};
+    if (app.cap && lm && app.cap.seq === lm.seq) {
+      tableCards = (lm.tableBefore || v.table.concat(lm.capturedCards)).concat([lm.card]);
+      const cls = app.cap.stage === 1 ? 'target' : 'taken';
+      lm.capturedCards.forEach(c => (mark[c.id] = cls));
+      mark[lm.card.id] = app.cap.stage === 1 ? 'fresh played' : 'taken';
+    } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
+    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (app.cap && lm && app.cap.seq === lm.seq && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0)} cartes</span>`).join('')}</div>`;
     // moi
     const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim;
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
