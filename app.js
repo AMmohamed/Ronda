@@ -71,13 +71,20 @@
   // (ou WhatsApp pour choisir la discussion) et chacun appuie sur « appeler ».
   function openCall() {
     const g = waGroupLink();
-    if (g) { location.href = g; return; }
+    if (g) { openOut(g); return; }
     toast(app.role === 'guest' ? "L'hôte n'a pas mis de lien de groupe : choisis la discussion dans WhatsApp" : 'Astuce : colle le lien du groupe WhatsApp dans le salon');
-    setTimeout(() => { location.href = 'https://wa.me/?text=' + encodeURIComponent('On lance l\'appel pour la Ronda ?'); }, 900);
+    setTimeout(() => openOut('https://wa.me/?text=' + encodeURIComponent('On lance l\'appel pour la Ronda ?')), 900);
+  }
+  // Ouvre WhatsApp à côté, sans jamais quitter la page : si l'hôte quittait la
+  // page, sa table fermerait et les invités ne pourraient plus se connecter.
+  function openOut(url) {
+    const w = window.open(url, '_blank');
+    if (!w) toast('Autorise les fenêtres pour ce site, puis réessaie');
   }
   function shareWa() {
     const txt = `On joue à la Ronda ? Rejoins ma table : ${inviteLink()} (code ${app.code})`;
-    location.href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+    openOut('https://wa.me/?text=' + encodeURIComponent(txt));
+    toast('Après l\'envoi, reviens ici : la table reste ouverte tant que cette page est ouverte');
   }
 
   // ---------- hôte ----------
@@ -193,7 +200,7 @@
     app.peer = peer;
     const timer = setTimeout(() => { if (!peer.open) connFailed('Impossible d\'ouvrir la table : le service de mise en relation ne répond pas.'); }, CONNECT_TIMEOUT);
     peer.on('open', () => {
-      clearTimeout(timer); $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien.'; broadcast(); });
+      clearTimeout(timer); $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien, puis reviens ici : la table vit sur ton téléphone, garde cette page ouverte et l\'écran allumé.'; broadcast(); });
     peer.on('connection', conn => {
       const entry = { conn, clientId: null, name: '', lastSeen: Date.now() };
       app.conns.set(conn.peer, entry);
@@ -411,6 +418,11 @@
   const leave = () => { if (app.peer) app.peer.destroy(); location.href = location.pathname + (SIGNAL ? '?signal=' + SIGNAL : ''); };
   $('btnLeaveLobby').onclick = leave;
   $('btnQuit').onclick = () => { if (confirm(app.role === 'host' ? 'Quitter arrête la partie pour tout le monde. Continuer ?' : 'Quitter la partie ?')) leave(); };
+
+  // Au retour sur la page (après WhatsApp), on reconnecte au service de mise en relation.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && app.peer && app.peer.disconnected && !app.peer.destroyed) { try { app.peer.reconnect(); } catch (e) { /* ignoré */ } }
+  });
 
   // ---------- démarrage ----------
   $('name').value = localStorage.getItem('ronda.name') || '';
