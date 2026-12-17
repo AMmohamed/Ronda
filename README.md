@@ -31,5 +31,13 @@ D'une donne à l'autre, les cartes ramassées sont reprises sans être mélangé
 ## Compte des cartes
 En fin de donne, l'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe (ex. 24 contre 16 : 8 points).
 
+## Annonces (Ronda, 2 Rondas, Tringa)
+Après chaque distribution, chacun est libre d'annoncer sa combinaison avant de jouer sa première carte : Ronda (une paire) 1 point, 2 Rondas 2 points, Tringa 5 points. Quand tout le monde a joué une carte, la plus forte annonce remporte tous les points annoncés.
+Une combinaison non annoncée peut être dénoncée par l'équipe adverse (bouton « Ronda cachée ? ») dès que deux de ses cartes ont été jouées : les points vont alors à l'équipe qui dénonce. Une fausse dénonciation donne 1 point à l'autre équipe.
+
+## Dernière prise
+En fin de donne, le dernier à avoir pris ramasse les cartes restantes et gagne un bonus selon la carte de cette prise : avec un 1, rien ; avec un 12, 10 points ; avec une autre carte, 5 points. Même règle pour les deux équipes.
+Au dernier tour, une bannière indique qui a fait la dernière prise pour l'instant ; la dernière carte se joue au ralenti, puis la fin de donne est révélée étape par étape.
+
 ## Score en Rchoom
 Un bâtonnet vaut 5 points, une pierre vaut 1 point. La partie se joue en 41 points.
