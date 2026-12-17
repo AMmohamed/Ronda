@@ -127,7 +127,7 @@
     st.dealSeq = (st.dealSeq || 0) + 1;
     st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo, per, order, dealer: seat, seq: st.dealSeq };
     log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'deal');
-    announce(st);
+    startRoundAnnounces(st);
   }
 
   function aiDeal(st, rnd) {
@@ -138,30 +138,95 @@
 
   // Ronda (paire) = 1 point, Tringa (brelan) = 5 points. La plus forte annonce gagne
   // et ramasse tous les points annoncés (à confirmer avec Med).
-  function announce(st) {
-    const anns = [];
-    st.hands.forEach((h, seat) => {
-      const cnt = {};
-      h.forEach(c => { cnt[c.v] = (cnt[c.v] || 0) + 1; });
-      let best = null;
-      for (const v in cnt) {
-        const k = cnt[v];
-        if (k < 2) continue;
-        const a = { seat, type: k >= 3 ? 'Tringa' : 'Ronda', pts: k >= 3 ? 5 : 1, v: +v };
-        if (!best || a.pts > best.pts || (a.pts === best.pts && VALUES.indexOf(a.v) > VALUES.indexOf(best.v))) best = a;
-      }
-      if (best) anns.push(best);
-    });
+  // ---------- Annonces : Ronda, 2 Rondas, Tringa ----------
+  // Chacun est libre d'annoncer ce qu'il a en main, avant de jouer sa première
+  // carte de la distribution. Une combinaison cachée peut être dénoncée par
+  // l'équipe adverse dès que deux cartes de même valeur ont été jouées : les
+  // points vont alors à l'équipe qui dénonce. Une fausse dénonciation donne
+  // 1 point à l'autre équipe.
+  function comboOf(hand) {
+    const cnt = {};
+    hand.forEach(c => { cnt[c.v] = (cnt[c.v] || 0) + 1; });
+    const vals = Object.keys(cnt).map(Number);
+    const three = vals.filter(v => cnt[v] >= 3), pairs = vals.filter(v => cnt[v] === 2);
+    const hi = a => a.reduce((m, v) => (VALUES.indexOf(v) > VALUES.indexOf(m) ? v : m), a[0]);
+    if (three.length) return { type: 'Tringa', pts: 5, v: three[0], values: three };
+    if (pairs.length >= 2) return { type: '2 Rondas', pts: 2, v: hi(pairs), values: pairs };
+    if (pairs.length === 1) return { type: 'Ronda', pts: 1, v: pairs[0], values: pairs };
+    return null;
+  }
+  function startRoundAnnounces(st) {
+    st.round = {
+      combos: st.hands.map(comboOf),
+      declared: st.hands.map(() => false),
+      firstPlayed: st.hands.map(() => false),
+      played: st.hands.map(() => []),
+      claimed: st.hands.map(() => false),
+      resolved: false,
+    };
+  }
+  function canDeclare(st, seat) {
+    const r = st.round;
+    return !!(r && st.phase === 'playing' && r.combos[seat] && !r.declared[seat] && !r.firstPlayed[seat] && !r.resolved);
+  }
+  function declare(st, seat) {
+    if (!canDeclare(st, seat)) throw new Error('Rien à annoncer');
+    st.round.declared[seat] = true;
+    log(st, st.names[seat] + ' annonce ' + st.round.combos[seat].type, 'announce');
+  }
+  // Quand chacun a joué sa première carte, on compare les annonces :
+  // la plus forte gagne tous les points annoncés (égalité entre équipes : personne).
+  function resolveAnnounces(st) {
+    const r = st.round;
+    if (!r || r.resolved || !r.firstPlayed.every(Boolean)) return;
+    r.resolved = true;
+    const anns = r.combos.map((c, seat) => (c && r.declared[seat] ? Object.assign({ seat }, c) : null)).filter(Boolean);
     if (!anns.length) return;
-    anns.forEach(a => log(st, st.names[a.seat] + ' annonce ' + a.type + ' de ' + a.v, 'announce'));
+    anns.forEach(a => log(st, st.names[a.seat] + ' montre sa ' + a.type + ' de ' + a.v, 'announce'));
     const rank = a => a.pts * 100 + VALUES.indexOf(a.v);
     const top = Math.max(...anns.map(rank));
     const winners = anns.filter(a => rank(a) === top);
-    const teams = new Set(winners.map(a => st.teamOf[a.seat]));
-    if (teams.size > 1) { log(st, 'Annonces à égalité : personne ne marque', 'info'); return; }
-    const total = anns.reduce((s, a) => s + a.pts, 0);
+    if (new Set(winners.map(a => st.teamOf[a.seat])).size > 1) { log(st, 'Annonces à égalité : personne ne marque', 'info'); return; }
+    const total = anns.reduce((t, a) => t + a.pts, 0);
     addPoints(st, winners[0].seat, total, anns.length > 1 ? winners[0].type + ' la plus forte' : winners[0].type);
   }
+  // Une combinaison cachée est « découverte » quand deux cartes d'une de ses valeurs ont été jouées.
+  function revealed(st, seat) {
+    const r = st.round; if (!r) return false;
+    const c = r.combos[seat];
+    if (!c || r.declared[seat] || r.claimed[seat]) return false;
+    return c.values.some(v => r.played[seat].filter(x => x === v).length >= 2);
+  }
+  function claim(st, by, target) {
+    const r = st.round;
+    if (!r || st.phase === 'gameOver' || st.teamOf[by] === st.teamOf[target]) throw new Error('Dénonciation impossible');
+    if (revealed(st, target)) {
+      r.claimed[target] = true;
+      const c = r.combos[target];
+      addPoints(st, by, c.pts, 'a découvert la ' + c.type + ' cachée de ' + st.names[target]);
+      return true;
+    }
+    addPoints(st, target, 1, 'fausse dénonciation de ' + st.names[by]);
+    return false;
+  }
+  // IA : remarque une combinaison cachée de l'adversaire 7 fois sur 10.
+  function aiClaims(st, isAI, rnd) {
+    rnd = rnd || Math.random;
+    const r = st.round; if (!r) return [];
+    r.aiSeen = r.aiSeen || st.hands.map(() => false);
+    const out = [];
+    for (let t = 0; t < st.n; t++) {
+      if (!revealed(st, t) || r.aiSeen[t]) continue;
+      r.aiSeen[t] = true;
+      const watchers = [...Array(st.n).keys()].filter(i => isAI(i) && st.teamOf[i] !== st.teamOf[t]);
+      if (watchers.length && rnd() < 0.7) { claim(st, watchers[0], t); out.push(t); }
+    }
+    return out;
+  }
+  function aiMaybeDeclare(st, seat, rnd) {
+    if (canDeclare(st, seat) && (rnd || Math.random)() < 0.85) declare(st, seat);
+  }
+
 
   // Ce que rapporterait le coup, sans modifier l'état (sert aussi à l'IA).
   function evaluate(st, seat, card) {
@@ -199,6 +264,7 @@
     const card = hand[idx];
     const ev = evaluate(st, seat, card);
     hand.splice(idx, 1);
+    if (st.round) { st.round.firstPlayed[seat] = true; st.round.played[seat].push(card.v); }
     const team = st.teamOf[seat];
     st.moveSeq = (st.moveSeq || 0) + 1;
     st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), capturedCards: ev.captured.slice(), tableBefore: st.table.slice(), bonte: ev.bonte, missa: ev.missa, seq: st.moveSeq };
@@ -216,6 +282,7 @@
     st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, bonteable: !ev.captured.length || ev.bonte > 0 };
     if (ev.bonte) addPoints(st, seat, ev.bonte, ev.chain >= 2 && ev.bonte === 10 ? 'Bonte (3e de suite)' : ev.bonte === 5 ? 'Bonte (2e de suite)' : 'Bonte');
     if (ev.missa) addPoints(st, seat, 1, 'Missa');
+    if (st.phase !== 'gameOver') resolveAnnounces(st);
     if (st.phase === 'gameOver') return ev;
     st.turn = (seat + 1) % st.n;
     if (st.hands.every(h => h.length === 0)) {
@@ -268,7 +335,9 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, lastDeal: st.lastDeal || null, log: st.log.slice(-12), handSummary: st.handSummary,
+      lastMove: st.lastMove || null, lastDeal: st.lastDeal || null,
+      myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
+      declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
     };
   }
@@ -298,6 +367,6 @@
     return best.id;
   }
 
-  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal };
+  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

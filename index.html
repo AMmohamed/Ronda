@@ -48,6 +48,8 @@
   .seatbox.left .backs, .seatbox.right .backs { flex-wrap:wrap; height:auto; gap:2px; } .seatbox.left .back, .seatbox.right .back { margin-left:0; }
   .seatbox.left .nm, .seatbox.right .nm { white-space:normal; word-break:break-word; }
   .back.flying { position:fixed; z-index:20; margin:0; transition: transform .24s ease-out; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .annonce { font-size:11px; color:var(--gold); font-weight:600; }
+  .accuse { margin-top:4px; padding:3px 6px; font-size:10.5px; background:rgba(255,255,255,.15); color:#fff; font-weight:500; border-radius:8px; }
   .dealer { display:inline-block; background:var(--gold); color:#222; border-radius:50%; width:18px; height:18px; line-height:18px; font-size:11px; }
   .tablezone { grid-area:table; }
   .felt { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-content:center; min-height:150px; }
@@ -166,8 +168,9 @@
       <button id="btnDealSens">Une à chacun, sens inverse des aiguilles</button>
     </div>
   </div>
+  <div class="row" style="justify-content:center"><button id="btnDeclare" style="display:none;margin-top:10px"></button></div>
   <div class="hand" id="hand"></div>
-  <div class="log" id="log"></div>
+  <div class="log" id="log" style="display:none"></div>
   <div class="row" style="justify-content:center;margin-top:10px">
     <button class="ghost" id="btnQuit">Quitter la partie</button>
   </div>
@@ -176,7 +179,7 @@
 <div class="overlay" id="overlay"><div class="panel" id="overlayBox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="engine.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="engine.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

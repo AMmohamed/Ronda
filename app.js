@@ -56,6 +56,23 @@
   function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
   let toastTimer;
   function toast(text) { const t = $('toast'); t.textContent = text; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = 'none'), 2600); }
+  // Un seul message éphémère à la fois, en haut. Les messages arrivés en même
+  // temps passent l'un après l'autre (au plus 3 en attente).
+  const toastQueue = [];
+  let toastBusy = false;
+  function queueToast(text) {
+    toastQueue.push(text);
+    while (toastQueue.length > 3) toastQueue.shift();
+    if (!toastBusy) nextToast();
+  }
+  function nextToast() {
+    const t = $('toast');
+    if (!toastQueue.length) { toastBusy = false; t.style.display = 'none'; return; }
+    toastBusy = true;
+    t.textContent = toastQueue.shift(); t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(nextToast, FAST ? 30 : 2000);
+  }
   function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
   function inviteLink() { return location.origin + location.pathname + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -128,7 +145,9 @@
       app.aiTimer = setTimeout(() => {
         app.aiTimer = null;
         if (g !== app.game || g.phase !== 'playing' || isHumanTurn(g.turn)) return broadcast();
+        R.aiMaybeDeclare(g, g.turn);
         R.play(g, g.turn, R.aiChoose(g, g.turn));
+        aiWatch(g);
         broadcast();
       }, wait);
     } else if (g.phase === 'dealing' && !isHumanTurn(g.dealer)) {
@@ -142,10 +161,26 @@
       app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
     }
   }
+  // Les IA adverses remarquent parfois une Ronda cachée (après un petit délai).
+  function aiWatch(g) {
+    setTimeout(() => {
+      if (g !== app.game || g.phase === 'gameOver') return;
+      if (R.aiClaims(g, i => !isHumanTurn(i)).length) broadcast();
+    }, FAST ? 10 : 1500);
+  }
+  function hostAnnounce(seat, kind, target) {
+    const g = app.game; if (!g || !isHumanTurn(seat)) return;
+    try {
+      if (kind === 'declare') R.declare(g, seat);
+      else R.claim(g, seat, Number(target));
+    } catch (e) { return; }
+    broadcast();
+  }
   function hostPlay(seat, cardId) {
     const g = app.game;
     if (!g || g.phase !== 'playing' || g.turn !== seat || !isHumanTurn(seat)) return;
     try { R.play(g, seat, cardId); } catch (e) { return; }
+    aiWatch(g);
     broadcast();
   }
   function hostDeal(seat, action, method) {
@@ -215,6 +250,7 @@
         entry.lastSeen = Date.now();
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'hello') onHello(entry, msg);
+        else if (msg.t === 'declare' || msg.t === 'claim') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostAnnounce(seat, msg.t, msg.target); }
         else if (msg.t === 'dmss' || msg.t === 'deal') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostDeal(seat, msg.t, String(msg.method)); }
         else if (msg.t === 'play') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostPlay(seat, String(msg.cardId)); }
       });
@@ -363,7 +399,8 @@
       const rel = r === 0 ? (me === null ? '' : 'toi') : r === 2 ? 'partenaire' : 'adversaire';
       const backs = r === 0 && me !== null ? '' : `<div class="backs">${'<div class="back"></div>'.repeat(Math.min(v.handCounts[i], dealtSoFar(i)))}</div>`;
       el.className = 'seatbox ' + POS[r] + (v.teamOf[i] === myTeam ? ' teamA' : ' teamB') + (v.turn === i && v.phase === 'playing' ? ' turn' : '') + (v.dealer === i && v.phase === 'dealing' ? ' turn' : '');
-      el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${backs}`;
+      const canAccuse = me !== null && v.teamOf[i] !== v.teamOf[me] && v.phase !== 'gameOver';
+      el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${v.declared && v.declared[i] ? '<div class="annonce">a annoncé</div>' : ''}${backs}${canAccuse ? `<button class="accuse" data-seat="${i}">Ronda cachée ?</button>` : ''}`;
     }
     // table
     // Chaque carte jouée part de la place du joueur et vole jusqu'à la table (étape 0).
@@ -402,6 +439,9 @@
     const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim && !(app.cap && app.cap.capture);
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
     else $('hand').innerHTML = '<span class="tag">Tu regardes en spectateur</span>';
+    // annonce
+    $('btnDeclare').style.display = v.myCombo && !app.anim ? '' : 'none';
+    if (v.myCombo) $('btnDeclare').textContent = 'Annoncer ma ' + v.myCombo;
     // distributeur
     const iDeal = me !== null && v.phase === 'dealing' && v.dealer === me && !app.anim;
     $('dealPanel').style.display = iDeal ? '' : 'none';
@@ -420,10 +460,9 @@
     $('status').textContent = status;
     // journal + toasts
     if (app.anim) { renderOverlay(v); return; }
-    $('log').innerHTML = v.log.slice().reverse().map(e => `<div class="${e.kind}">${esc(e.text)}</div>`).join('');
-    const fresh2 = v.log.filter(e => e.id > app.lastLogId && (e.kind === 'points' || e.kind === 'win'));
-    if (fresh2.length && app.lastLogId) toast(fresh2[fresh2.length - 1].text);
-    if (v.log.length) app.lastLogId = v.log[v.log.length - 1].id;
+    // Nouveaux événements (sauf les coups, déjà visibles sur la table) : un message à la fois en haut.
+    v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play').forEach(e => queueToast(e.text));
+    if (v.log.length) app.lastLogId = Math.max(app.lastLogId, v.log[v.log.length - 1].id);
     renderOverlay(v);
   }
 
@@ -457,6 +496,16 @@
     else hostDeal(0, action, method);
   }
   $('btnDmss').onclick = () => dealAction('dmss');
+  function announceAction(kind, target) {
+    if (app.role === 'guest') app.hostConn && app.hostConn.send({ t: kind, target });
+    else hostAnnounce(0, kind, target);
+  }
+  $('btnDeclare').onclick = () => { announceAction('declare'); $('btnDeclare').style.display = 'none'; };
+  document.querySelector('.board').addEventListener('click', e => {
+    const b = e.target.closest('.accuse'); if (!b) return;
+    const name = app.view.names[+b.dataset.seat];
+    if (confirm(name + " a une Ronda ou une Tringa qu'il n'a pas annoncée ?\nSi tu te trompes, son équipe gagne 1 point.")) announceAction('claim', +b.dataset.seat);
+  });
   $('btnDealEquipe').onclick = () => dealAction('deal', 'equipe');
   $('btnDealSens').onclick = () => dealAction('deal', 'sens');
   $('btnCreate').onclick = () => createTable(false);
