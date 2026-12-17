@@ -58,6 +58,46 @@
   function toast(text) { const t = $('toast'); t.textContent = text; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = 'none'), 2600); }
   // Un seul message éphémère à la fois, en haut. Les messages arrivés en même
   // temps passent l'un après l'autre (au plus 3 en attente).
+  // ---------- sons ----------
+  // Sons discrets fabriqués par le navigateur (aucun fichier à télécharger).
+  // Bouton 🔊/🔇 en haut pour couper ; le choix est gardé sur le téléphone.
+  let audio = null, muted = localStorage.getItem('ronda.muted') === '1';
+  function ac() {
+    if (!audio) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; audio = new C(); }
+    if (audio.state === 'suspended') audio.resume();
+    return audio;
+  }
+  document.addEventListener('pointerdown', () => ac(), { once: true });
+  function tone(freq, start, dur, vol, type) {
+    const a = ac(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + start;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function swish(start, dur, vol, hp) {
+    const a = ac(); if (!a) return;
+    const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime + start;
+    src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp || 1800; g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+  }
+  function sfx(name) {
+    if (muted || FAST || !audio || audio.state !== 'running') return;
+    switch (name) {
+      case 'deal': swish(0, 0.07, 0.12, 2500); break;
+      case 'play': swish(0, 0.09, 0.18, 900); tone(140, 0, 0.08, 0.12, 'triangle'); break;
+      case 'take': tone(660, 0, 0.12, 0.07); tone(880, 0.09, 0.16, 0.07); break;
+      case 'points': tone(988, 0, 0.18, 0.05); tone(1319, 0.08, 0.25, 0.05); break;
+      case 'turn': tone(523, 0, 0.12, 0.04); break;
+      case 'drum': for (let i = 0; i < 6; i++) tone(110, i * 0.11, 0.09, 0.07, 'triangle'); break;
+      case 'fanfare': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.3, 0.06, 'triangle')); break;
+      case 'nothing': tone(330, 0, 0.2, 0.05, 'triangle'); tone(262, 0.15, 0.3, 0.05, 'triangle'); break;
+      case 'win': [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.35, 0.06, 'triangle')); break;
+    }
+  }
+  function setMuted(m) { muted = m; localStorage.setItem('ronda.muted', m ? '1' : '0'); $('btnSound').textContent = m ? '🔇' : '🔊'; }
   const toastQueue = [];
   let toastBusy = false;
   function queueToast(text) {
@@ -69,7 +109,9 @@
     const t = $('toast');
     if (!toastQueue.length) { toastBusy = false; t.style.display = 'none'; return; }
     toastBusy = true;
-    t.textContent = toastQueue.shift(); t.style.display = 'block';
+    const txt = toastQueue.shift();
+    t.textContent = txt; t.style.display = 'block';
+    if (/\(\+\d+\)/.test(txt)) sfx('points');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(nextToast, FAST ? 30 : 2000);
   }
@@ -346,6 +388,7 @@
     step();
   }
   function flyPlayed(lm, dur) {
+    sfx('play');
     const target = document.querySelector('#table .card.incoming'); if (!target) return;
     const base = app.mySeat === null ? 0 : app.mySeat, r = (lm.seat - base + 4) % 4;
     const fromEl = r === 0 && app.mySeat !== null ? $('hand') : $('seat-' + ['bottom', 'right', 'top', 'left'][r]);
@@ -364,6 +407,7 @@
     setTimeout(() => el.remove(), (dur || FLY) + 30);
   }
   function flyCard(seat) {
+    sfx('deal');
     const base = app.mySeat === null ? 0 : app.mySeat;
     const pos = ['bottom', 'right', 'top', 'left'][(seat - base + 4) % 4];
     const from = $('table').getBoundingClientRect(), to = $('seat-' + pos).getBoundingClientRect();
@@ -420,7 +464,7 @@
         const FLY = FLY0 * k, CAP_SHOW = CAP_SHOW0 * k;
         const c = app.cap = { seq: lm.seq, stage: 0, capture, fin };
         const done = () => { if (app.cap === c) { app.cap = null; renderGame(); } };
-        app.capTimer0 = setTimeout(() => { if (app.cap === c) { if (capture) { c.stage = 1; renderGame(); } else done(); } }, FLY);
+        app.capTimer0 = setTimeout(() => { if (app.cap === c) { if (capture) { c.stage = 1; sfx('take'); renderGame(); } else done(); } }, FLY);
         if (capture) {
           app.capTimer1 = setTimeout(() => { if (app.cap === c) { c.stage = 2; renderGame(); } }, FLY + CAP_SHOW);
           app.capTimer2 = setTimeout(done, FLY + CAP_SHOW + CAP_TAKE);
@@ -442,6 +486,8 @@
     renderFinale(v, cap);
     // moi
     const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim && !(app.cap && app.cap.capture);
+    if (myTurn && !app.wasMyTurn) sfx('turn');
+    app.wasMyTurn = myTurn;
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
     else $('hand').innerHTML = '<span class="tag">Tu regardes en spectateur</span>';
     // annonce
@@ -495,6 +541,11 @@
       [1, 2, 3, 4].forEach(k => setTimeout(() => { if (app.view && app.view.phase === 'handEnd') renderOverlay(app.view); }, k * (FAST ? 10 : 1600)));
     }
     const step = Math.floor((Date.now() - app.reveal.t0) / (FAST ? 10 : 1600));
+    if (app.reveal.sounded !== step) {
+      app.reveal.sounded = step;
+      if (L && step === 0) sfx('drum');
+      if (L && step === 1) sfx(L.pts ? 'fanfare' : 'nothing');
+    }
     let h = `<h3>Fin de la donne ${v.handNo}</h3>`;
     if (L) {
       h += `<div class="rv-title">Dernière prise</div>`;
@@ -519,6 +570,7 @@
     } else if (v.phase === 'handEnd') {
       o.style.display = 'none';
     } else if (v.phase === 'gameOver') {
+      if (app.wonSounded !== v.handNo) { app.wonSounded = v.handNo; sfx('win'); }
       const host = app.role === 'host' || app.role === 'solo';
       $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} ${v.n === 4 ? 'gagnent' : 'gagne'} !</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
       o.style.display = 'flex';
@@ -562,6 +614,8 @@
   $('btnShareWa').onclick = shareWa;
   $('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(inviteLink()).then(() => toast('Lien copié'), () => toast(inviteLink())); };
   $('btnCall').onclick = openCall;
+  setMuted(muted);
+  $('btnSound').onclick = () => { setMuted(!muted); ac(); if (!muted) sfx('turn'); };
   $('btnCallLobby').onclick = openCall;
   $('waGroup').value = localStorage.getItem('ronda.waGroup') || '';
   $('waGroup').onchange = () => { localStorage.setItem('ronda.waGroup', $('waGroup').value.trim()); if (app.role === 'host') broadcast(); };
