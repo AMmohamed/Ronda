@@ -36,7 +36,7 @@ Après chaque distribution, chacun est libre d'annoncer sa combinaison avant de 
 Une combinaison non annoncée peut être dénoncée par l'équipe adverse (bouton « Ronda cachée ? ») dès que deux de ses cartes ont été jouées : les points vont alors à l'équipe qui dénonce. Une fausse dénonciation donne 1 point à l'autre équipe.
 
 ## Dernière prise
-En fin de donne, le dernier à avoir pris ramasse les cartes restantes et gagne un bonus selon la carte de cette prise : avec un 1, rien ; avec un 12, 10 points ; avec une autre carte, 5 points. Même règle pour les deux équipes.
+En fin de donne, le dernier à avoir pris ramasse les cartes restantes et gagne un bonus selon la carte de cette prise : avec un 1, rien ; avec un 12, 10 points ; avec une autre carte, 5 points. Même règle pour les deux équipes, sauf si c'est le coéquipier du distributeur qui finit : alors personne n'a de bonus.
 Au dernier tour, une bannière indique qui a fait la dernière prise pour l'instant ; la dernière carte se joue au ralenti, puis la fin de donne est révélée étape par étape.
 
 ## Score en Rchoom

@@ -467,7 +467,7 @@
     if (app.anim) { renderOverlay(v); return; }
     // Nouveaux événements (sauf les coups, déjà visibles sur la table) : un message à la fois en haut.
     // En fin de donne, c'est l'écran de fin qui raconte : pas de message en haut.
-    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play').forEach(e => queueToast(e.text));
+    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play' && e.kind !== 'quiet').forEach(e => queueToast(e.text));
     if (v.log.length) app.lastLogId = Math.max(app.lastLogId, v.log[v.log.length - 1].id);
     renderOverlay(v);
   }
@@ -480,9 +480,9 @@
     if (!lastRound) { f.style.display = 'none'; return; }
     const lc = v.lastCapturer;
     const who = lc === null || lc === undefined ? 'Personne n\'a encore pris'
-      : `Dernière prise pour l'instant : <b>${esc(v.names[lc])}</b> avec un ${v.lastCaptureValue} (${bonusText(v.lastCaptureValue)})`;
+      : `Dernière prise pour l'instant : <b>${esc(v.names[lc])}</b> avec un ${v.lastCaptureValue} (${lc === v.partnerOfDealer ? 'coéquipier du distributeur : pas de bonus' : bonusText(v.lastCaptureValue)})`;
     f.className = 'finale' + (left <= 2 ? ' hot' : '');
-    f.innerHTML = `<div class="ft">Dernier tour · plus que ${left} carte${left > 1 ? 's' : ''}</div><div>${who}</div><div class="fr">Finir avec un 1 : rien · un 12 : +10 · autre : +5</div>`;
+    f.innerHTML = `<div class="ft">Dernier tour · plus que ${left} carte${left > 1 ? 's' : ''}</div><div>${who}</div><div class="fr">Finir avec un 1 : rien · un 12 : +10 · autre : +5 · coéquipier du distributeur : rien</div>`;
     f.style.display = '';
   }
   function bonusText(val) { const b = R.lastTakeBonus(val); return b ? '+' + b : 'pas de bonus'; }
@@ -503,7 +503,7 @@
         const good = L.team === myTeam;
         h += `<div class="rv-card">${cardHtml(L.card || { v: L.v, s: 'oros', id: 'x' }, '')}</div>`;
         h += `<div class="rv-who ${good ? 'us' : 'them'}">${esc(L.name)} termine avec un ${L.v}</div>`;
-        h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${L.pts ? '+' + L.pts + ' pour ' + (good ? 'nous' : 'eux') : 'Pas de bonus (un 1)'}</div>`;
+        h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${L.pts ? '+' + L.pts + ' pour ' + (good ? 'nous' : 'eux') : L.partner ? 'Pas de bonus (coéquipier du distributeur)' : 'Pas de bonus (un 1)'}</div>`;
       }
     }
     if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? 'Nous' : 'Eux'} : ${t.cards} cartes${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');

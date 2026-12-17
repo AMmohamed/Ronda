@@ -86,7 +86,7 @@
     st.lastCaptureValue = null;
     st.turn = (st.dealer + 1) % st.n;
     st.handSummary = null;
-    log(st, 'Donne n°' + st.handNo + ' : ' + st.names[st.dealer] + ' distribue', 'deal');
+    log(st, 'Donne n°' + st.handNo + ' : ' + st.names[st.dealer] + ' distribue', 'quiet');
     dealRound(st);
   }
 
@@ -126,7 +126,7 @@
     st.phase = 'playing';
     st.dealSeq = (st.dealSeq || 0) + 1;
     st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo, per, order, dealer: seat, seq: st.dealSeq };
-    log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'deal');
+    log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'quiet');
     startRoundAnnounces(st);
   }
 
@@ -303,7 +303,10 @@
     const taker = st.lastCapturer !== null ? st.lastCapturer : st.dealer;
     const last = st.lastCapturer !== null ? {
       seat: st.lastCapturer, name: st.names[st.lastCapturer], team: st.teamOf[st.lastCapturer],
-      v: st.lastCaptureValue, card: st.lastCaptureCard, pts: lastTakeBonus(st.lastCaptureValue), rest: st.table.length,
+      v: st.lastCaptureValue, card: st.lastCaptureCard,
+      // Exception : si c'est le coéquipier du distributeur qui finit, personne n'a de bonus.
+      partner: st.lastCapturer !== st.dealer && st.teamOf[st.lastCapturer] === st.teamOf[st.dealer],
+      pts: st.lastCapturer !== st.dealer && st.teamOf[st.lastCapturer] === st.teamOf[st.dealer] ? 0 : lastTakeBonus(st.lastCaptureValue), rest: st.table.length,
       dealerTeam: st.teamOf[st.lastCapturer] === st.teamOf[st.dealer],
     } : null;
     st.handSummary = { teams: [], last };
@@ -315,7 +318,7 @@
     if (last && last.pts) {
       addPoints(st, last.seat, last.pts, 'dernière prise avec un ' + last.v);
       if (st.phase === 'gameOver') return;
-    } else if (last) log(st, last.name + ' termine avec un 1 : pas de bonus', 'info');
+    } else if (last) log(st, last.name + (last.partner ? ' (coéquipier du distributeur) termine : pas de bonus' : ' termine avec un 1 : pas de bonus'), 'info');
     // L'équipe qui a le plus de cartes marque la différence avec l'autre équipe.
     const most = Math.max(...st.piles.map(p => p.length));
     const summary = st.piles.map((p, t) => {
@@ -345,7 +348,7 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
+      lastMove: st.lastMove || null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
       declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
