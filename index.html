@@ -50,6 +50,20 @@
   .back.flying { position:fixed; z-index:20; margin:0; transition: transform .24s ease-out; box-shadow:0 2px 6px rgba(0,0,0,.5); }
   .annonce { font-size:11px; color:var(--gold); font-weight:600; }
   .accuse { margin-top:4px; padding:3px 6px; font-size:10.5px; background:rgba(255,255,255,.15); color:#fff; font-weight:500; border-radius:8px; }
+  .finale { margin:8px 0 0; padding:8px 10px; border-radius:12px; background:rgba(0,0,0,.35); border:2px solid var(--gold); text-align:center; font-size:13px; }
+  .finale .ft { font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:1px; font-size:12px; }
+  .finale .fr { font-size:11px; opacity:.75; margin-top:2px; }
+  .finale.hot { animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 22px rgba(242,193,78,.8); transform:scale(1.02); } }
+  .tablezone.finale-on { border-color:#c9962f; box-shadow: inset 0 0 20px rgba(0,0,0,.5), 0 0 26px rgba(242,193,78,.55); }
+  .rv-title { text-transform:uppercase; letter-spacing:2px; font-size:12px; color:var(--gold); }
+  .drum { font-size:42px; letter-spacing:6px; animation: pulse .6s infinite; }
+  .rv-card { display:flex; justify-content:center; margin:20px 0 14px; } .rv-card .card { transform:scale(1.25); animation: flipin .5s ease-out; }
+  @keyframes flipin { from { transform:scale(.2) rotateY(90deg); } to { transform:scale(1.25); } }
+  .rv-who { font-weight:700; font-size:17px; margin-top:12px; } .rv-who.us { color:#7CFC9A; } .rv-who.them { color:#ffb0a0; }
+  .rv-pts { font-size:26px; font-weight:800; color:var(--gold); margin:6px 0 10px; }
+  .rv-pts.pop { animation: pop .6s ease-out; } @keyframes pop { 0% { transform:scale(.3); opacity:0; } 70% { transform:scale(1.3); } 100% { transform:scale(1); } }
+  .rv-line { animation: fadein .5s ease-out; } @keyframes fadein { from { opacity:0; transform:translateY(8px); } }
   .dealer { display:inline-block; background:var(--gold); color:#222; border-radius:50%; width:18px; height:18px; line-height:18px; font-size:11px; }
   .tablezone { grid-area:table; }
   .felt { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-content:center; min-height:150px; }
@@ -152,6 +166,7 @@
     <div class="scores" id="scores"></div>
     <button class="wa" id="btnCall" style="padding:8px 12px">Appel</button>
   </div>
+  <div class="finale" id="finale" style="display:none"></div>
   <div class="board">
     <div class="seatbox top" id="seat-top"></div>
     <div class="seatbox left" id="seat-left"></div>
@@ -179,7 +194,7 @@
 <div class="overlay" id="overlay"><div class="panel" id="overlayBox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="engine.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="engine.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

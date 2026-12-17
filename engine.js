@@ -274,6 +274,7 @@
       st.piles[team].push(card, ...ev.captured);
       st.lastCapturer = seat;
       st.lastCaptureValue = card.v;
+      st.lastCaptureCard = card;
       log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : ''), 'play');
     } else {
       st.table.push(card);
@@ -294,25 +295,34 @@
   // Fin de donne : le dernier à avoir pris ramasse la table. Normalement c'est
   // l'équipe du distributeur. Si c'est l'équipe adverse, elle gagne 5 points,
   // ou 10 points si sa dernière prise s'est faite avec un 12.
+  // Fin de donne : le dernier à avoir pris ramasse la table et gagne un bonus
+  // selon la carte de cette dernière prise : 1 = rien, 12 = 10 points,
+  // toute autre carte = 5 points. Même règle pour les deux équipes.
+  function lastTakeBonus(v) { return v === 1 ? 0 : v === 12 ? 10 : 5; }
   function endHand(st) {
     const taker = st.lastCapturer !== null ? st.lastCapturer : st.dealer;
+    const last = st.lastCapturer !== null ? {
+      seat: st.lastCapturer, name: st.names[st.lastCapturer], team: st.teamOf[st.lastCapturer],
+      v: st.lastCaptureValue, card: st.lastCaptureCard, pts: lastTakeBonus(st.lastCaptureValue), rest: st.table.length,
+      dealerTeam: st.teamOf[st.lastCapturer] === st.teamOf[st.dealer],
+    } : null;
+    st.handSummary = { teams: [], last };
     if (st.table.length) {
       st.piles[st.teamOf[taker]].push(...st.table);
       log(st, st.names[taker] + ' ramasse les cartes restantes', 'info');
       st.table = [];
     }
-    if (st.lastCapturer !== null && st.teamOf[st.lastCapturer] !== st.teamOf[st.dealer]) {
-      const with12 = st.lastCaptureValue === 12;
-      addPoints(st, st.lastCapturer, with12 ? 10 : 5, with12 ? 'dernière prise contre le distributeur, avec un 12' : 'dernière prise contre le distributeur');
+    if (last && last.pts) {
+      addPoints(st, last.seat, last.pts, 'dernière prise avec un ' + last.v);
       if (st.phase === 'gameOver') return;
-    }
+    } else if (last) log(st, last.name + ' termine avec un 1 : pas de bonus', 'info');
     // L'équipe qui a le plus de cartes marque la différence avec l'autre équipe.
     const most = Math.max(...st.piles.map(p => p.length));
     const summary = st.piles.map((p, t) => {
       const others = Math.max(...st.piles.filter((_, u) => u !== t).map(q => q.length));
       return { team: t, name: teamName(st, t), cards: p.length, pts: p.length === most && p.length > others ? p.length - others : 0 };
     });
-    st.handSummary = summary;
+    st.handSummary.teams = summary;
     summary.forEach(s => {
       if (s.pts) { st.scores[s.team] += s.pts; log(st, s.name + ' : ' + s.cards + ' cartes (+' + s.pts + ')', 'points'); }
     });
@@ -335,7 +345,7 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, lastDeal: st.lastDeal || null,
+      lastMove: st.lastMove || null, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
       declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
@@ -367,6 +377,6 @@
     return best.id;
   }
 
-  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
+  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

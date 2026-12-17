@@ -12,8 +12,8 @@
   const FAST = new URLSearchParams(location.search).has('fast'); // tests automatiques
   const AI_DELAY = FAST ? 20 : 900,
   // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
-  aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 4500;
-  const FLY = FAST ? 10 : 450, CAP_SHOW = FAST ? 10 : 1400, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
+  aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 12000;
+  const FLY = FAST ? 10 : 450, FLY0 = FLY, CAP_SHOW = FAST ? 10 : 1400, CAP_SHOW0 = CAP_SHOW, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
   const DEAL_STEP = FAST ? 5 : 260; // une carte toutes les 260 ms pendant la distribution
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
   // ajouter ?signal=hote:port à l'adresse (ex. ?signal=localhost:9000).
@@ -345,7 +345,7 @@
     };
     step();
   }
-  function flyPlayed(lm) {
+  function flyPlayed(lm, dur) {
     const target = document.querySelector('#table .card.incoming'); if (!target) return;
     const base = app.mySeat === null ? 0 : app.mySeat, r = (lm.seat - base + 4) % 4;
     const fromEl = r === 0 && app.mySeat !== null ? $('hand') : $('seat-' + ['bottom', 'right', 'top', 'left'][r]);
@@ -360,7 +360,8 @@
     requestAnimationFrame(() => requestAnimationFrame(() => {
       el.style.transform = `translate(${to.left - (from.left + from.width / 2 - to.width / 2)}px, ${to.top - (from.top + from.height / 2 - to.height / 2)}px)`;
     }));
-    setTimeout(() => el.remove(), FLY + 30);
+    el.style.transitionDuration = (dur || FLY) + 'ms';
+    setTimeout(() => el.remove(), (dur || FLY) + 30);
   }
   function flyCard(seat) {
     const base = app.mySeat === null ? 0 : app.mySeat;
@@ -414,7 +415,10 @@
       app.cap = null;
       if (!firstSight && !app.anim) {
         const capture = !!(lm.capturedCards && (lm.captured.length || lm.bonte));
-        const c = app.cap = { seq: lm.seq, stage: 0, capture };
+        // La toute dernière carte de la donne se joue au ralenti, pour le suspens.
+        const fin = v.phase === 'handEnd' || v.phase === 'gameOver', k = fin && !FAST ? 2 : 1;
+        const FLY = FLY0 * k, CAP_SHOW = CAP_SHOW0 * k;
+        const c = app.cap = { seq: lm.seq, stage: 0, capture, fin };
         const done = () => { if (app.cap === c) { app.cap = null; renderGame(); } };
         app.capTimer0 = setTimeout(() => { if (app.cap === c) { if (capture) { c.stage = 1; renderGame(); } else done(); } }, FLY);
         if (capture) {
@@ -434,7 +438,8 @@
       mark[lm.card.id] = cap.stage === 0 ? 'incoming' : cap.stage === 1 ? 'fresh played' : 'taken';
     } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
     $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0)} cartes</span>`).join('')}</div>`;
-    if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending); app.flyPending = null; }
+    if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending, cap.fin ? FLY * 2 : FLY); app.flyPending = null; }
+    renderFinale(v, cap);
     // moi
     const myTurn = me !== null && v.turn === me && v.phase === 'playing' && !app.anim && !(app.cap && app.cap.capture);
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
@@ -461,16 +466,58 @@
     // journal + toasts
     if (app.anim) { renderOverlay(v); return; }
     // Nouveaux événements (sauf les coups, déjà visibles sur la table) : un message à la fois en haut.
-    v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play').forEach(e => queueToast(e.text));
+    // En fin de donne, c'est l'écran de fin qui raconte : pas de message en haut.
+    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play').forEach(e => queueToast(e.text));
     if (v.log.length) app.lastLogId = Math.max(app.lastLogId, v.log[v.log.length - 1].id);
     renderOverlay(v);
   }
 
+  // Dernier tour : bannière de suspens (qui fera la dernière prise ?).
+  function renderFinale(v, cap) {
+    const f = $('finale'), lastRound = v.phase === 'playing' && v.deckCount === 0 && v.dealNo > 1 && !app.anim;
+    const left = v.handCounts.reduce((a, b) => a + b, 0);
+    $('table').classList.toggle('finale-on', lastRound || !!(cap && cap.fin));
+    if (!lastRound) { f.style.display = 'none'; return; }
+    const lc = v.lastCapturer;
+    const who = lc === null || lc === undefined ? 'Personne n\'a encore pris'
+      : `Dernière prise pour l'instant : <b>${esc(v.names[lc])}</b> avec un ${v.lastCaptureValue} (${bonusText(v.lastCaptureValue)})`;
+    f.className = 'finale' + (left <= 2 ? ' hot' : '');
+    f.innerHTML = `<div class="ft">Dernier tour · plus que ${left} carte${left > 1 ? 's' : ''}</div><div>${who}</div><div class="fr">Finir avec un 1 : rien · un 12 : +10 · autre : +5</div>`;
+    f.style.display = '';
+  }
+  function bonusText(val) { const b = R.lastTakeBonus(val); return b ? '+' + b : 'pas de bonus'; }
+
+  // Fin de donne mise en scène, étape par étape.
+  function renderEndReveal(v) {
+    const S = v.handSummary, L = S.last, me = app.mySeat, myTeam = v.teamOf[me === null ? 0 : me];
+    if (!app.reveal || app.reveal.hand !== v.handNo) {
+      app.reveal = { hand: v.handNo, t0: Date.now() };
+      [1, 2, 3, 4].forEach(k => setTimeout(() => { if (app.view && app.view.phase === 'handEnd') renderOverlay(app.view); }, k * (FAST ? 10 : 1600)));
+    }
+    const step = Math.floor((Date.now() - app.reveal.t0) / (FAST ? 10 : 1600));
+    let h = `<h3>Fin de la donne ${v.handNo}</h3>`;
+    if (L) {
+      h += `<div class="rv-title">Dernière prise</div>`;
+      if (step < 1) h += `<div class="drum">…</div>`;
+      else {
+        const good = L.team === myTeam;
+        h += `<div class="rv-card">${cardHtml(L.card || { v: L.v, s: 'oros', id: 'x' }, '')}</div>`;
+        h += `<div class="rv-who ${good ? 'us' : 'them'}">${esc(L.name)} termine avec un ${L.v}</div>`;
+        h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${L.pts ? '+' + L.pts + ' pour ' + (good ? 'nous' : 'eux') : 'Pas de bonus (un 1)'}</div>`;
+      }
+    }
+    if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? 'Nous' : 'Eux'} : ${t.cards} cartes${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');
+    if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">La donne suivante arrive…</p>`;
+    $('overlayBox').innerHTML = h;
+  }
+
   function renderOverlay(v) {
     const o = $('overlay');
-    if (v.phase === 'handEnd' && v.handSummary) {
-      $('overlayBox').innerHTML = `<h3>Fin de la donne ${v.handNo}</h3>` + v.handSummary.map(s => `<p>${esc(s.name)} : ${s.cards} cartes${s.pts ? ' (+' + s.pts + ')' : ''}</p>`).join('') + v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">La donne suivante commence toute seule.</p>`;
+    if (v.phase === 'handEnd' && v.handSummary && !app.cap) {
+      renderEndReveal(v);
       o.style.display = 'flex';
+    } else if (v.phase === 'handEnd') {
+      o.style.display = 'none';
     } else if (v.phase === 'gameOver') {
       const host = app.role === 'host' || app.role === 'solo';
       $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} ${v.n === 4 ? 'gagnent' : 'gagne'} !</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
