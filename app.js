@@ -116,7 +116,11 @@
     toastTimer = setTimeout(nextToast, FAST ? 30 : 2000);
   }
   function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
-  function inviteLink() { return location.origin + location.pathname + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
+  // Dans l'appli Android, la page n'a pas d'adresse publique : le lien d'invitation
+  // pointe vers la version web, que les amis peuvent ouvrir sans installer l'appli.
+  const WEB_URL = 'https://ammohamed.github.io/Ronda/';
+  const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  function inviteLink() { return (IN_APP ? WEB_URL : location.origin + location.pathname) + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function getName() { const n = $('name').value.trim(); if (!n) { toast('Tape ton prénom'); $('name').focus(); return null; } localStorage.setItem('ronda.name', n); return n.slice(0, 14); }
   // Points en Rchoom : un bâtonnet vaut 5 points, une pierre 1 point.

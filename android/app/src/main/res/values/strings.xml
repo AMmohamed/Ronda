@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ronda</string>
+    <string name="title_activity_main">Ronda</string>
+    <string name="package_name">io.github.ammohamed.ronda</string>
+    <string name="custom_url_scheme">io.github.ammohamed.ronda</string>
+</resources>

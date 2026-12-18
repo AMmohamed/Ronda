@@ -1,0 +1,17 @@
+{
+  "name": "ronda",
+  "version": "1.0.0",
+  "private": true,
+  "description": "La Ronda marocaine entre amis, d'appareil à appareil",
+  "scripts": {
+    "build": "rm -rf www && mkdir -p www/vendor && cp index.html engine.js app.js privacy.html www/ && cp vendor/peerjs.min.js www/vendor/",
+    "android": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}
