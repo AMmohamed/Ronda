@@ -32,9 +32,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
-        run: chmod +x gradlew && ./gradlew bundleRelease
+        # La version 1 a été construite à part : les builds GitHub partent de 2.
+        run: |
+          export VERSION_CODE=$((GITHUB_RUN_NUMBER + 1)) VERSION_NAME="1.0.$((GITHUB_RUN_NUMBER + 1))"
+          chmod +x gradlew && ./gradlew bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: ronda-aab

@@ -1,6 +1,10 @@
 # Publier Ronda sur Google Play
 
-## 1. Ajouter la clé d'envoi dans GitHub (une seule fois)
+## Version 1.0.0 : déjà prête
+`ronda-1.0.0.aab` (à envoyer sur la Play Console) et `ronda-1.0.0-test.apk` (à installer directement sur un téléphone Android pour essayer) ont été construits et signés avec la clé d'envoi.
+Les étapes 1 et 2 ne servent que pour les mises à jour suivantes.
+
+## 1. Ajouter la clé d'envoi dans GitHub (une seule fois, pour les mises à jour)
 Dépôt > Settings > Secrets and variables > Actions > New repository secret. Crée 4 secrets avec les valeurs fournies à part (fichiers `KEYSTORE_BASE64.txt` et `mots-de-passe-cle.txt`) :
 - `KEYSTORE_BASE64`
 - `KEYSTORE_PASSWORD`
