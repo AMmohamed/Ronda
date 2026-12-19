@@ -232,9 +232,13 @@
   function evaluate(st, seat, card) {
     const lp = st.lastPlay;
     let bonte = 0, chain = 0;
-    if (lp && lp.bonteable && lp.v === card.v && st.teamOf[lp.seat] !== st.teamOf[seat]) {
+    // Bonte : on rejoue la valeur que l'adversaire vient de jouer. Elle interrompt
+    // sa ramasse : on lui reprend sa carte et tout ce qu'il venait de ramasser.
+    let stolen = [];
+    if (lp && lp.v === card.v && st.teamOf[lp.seat] !== st.teamOf[seat]) {
       bonte = BONTE_POINTS[Math.min(lp.chain, 2)];
       chain = Math.min(lp.chain + 1, 2);
+      stolen = lp.taken || [];
     }
     const captured = [];
     let i = st.table.findIndex(c => c.v === card.v);
@@ -251,8 +255,8 @@
     const takes = captured.length > 0 || bonte > 0;
     const remaining = st.table.length - captured.length;
     const lastCardOfHand = st.deck.length === 0 && st.hands.every((h, k) => (k === seat ? h.length === 1 : h.length === 0));
-    const missa = takes && remaining === 0 && !lastCardOfHand ? 1 : 0;
-    return { bonte, chain, captured, takes, missa };
+    const missa = captured.length > 0 && remaining === 0 && !lastCardOfHand ? 1 : 0;
+    return { bonte, chain, captured, stolen, takes, missa };
   }
 
   function play(st, seat, cardId) {
@@ -267,20 +271,25 @@
     if (st.round) { st.round.firstPlayed[seat] = true; st.round.played[seat].push(card.v); }
     const team = st.teamOf[seat];
     st.moveSeq = (st.moveSeq || 0) + 1;
-    st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), capturedCards: ev.captured.slice(), tableBefore: st.table.slice(), bonte: ev.bonte, missa: ev.missa, seq: st.moveSeq };
+    st.lastMove = { seat, card, captured: ev.captured.map(c => c.id), capturedCards: ev.captured.concat(ev.stolen), stolen: ev.stolen.slice(), victimTeam: ev.stolen.length ? st.teamOf[st.lastPlay.seat] : null, tableBefore: st.table.slice(), bonte: ev.bonte, missa: ev.missa, seq: st.moveSeq };
     if (ev.takes) {
       const ids = new Set(ev.captured.map(c => c.id));
       st.table = st.table.filter(c => !ids.has(c.id));
-      st.piles[team].push(card, ...ev.captured);
+      if (ev.stolen.length) {
+        const sid = new Set(ev.stolen.map(c => c.id)), vt = st.teamOf[st.lastPlay.seat];
+        st.piles[vt] = st.piles[vt].filter(c => !sid.has(c.id));
+      }
+      st.piles[team].push(card, ...ev.captured, ...ev.stolen);
       st.lastCapturer = seat;
       st.lastCaptureValue = card.v;
       st.lastCaptureCard = card;
-      log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : ''), 'play');
+      log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : '') + (ev.stolen.length ? ' et reprend ' + ev.stolen.length + ' carte(s) à ' + st.names[st.lastPlay.seat] : ''), 'play');
     } else {
       st.table.push(card);
       log(st, st.names[seat] + ' pose ' + label(card), 'play');
     }
-    st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, bonteable: !ev.captured.length || ev.bonte > 0 };
+    // Ce que ce coup a ramassé : une Bonte de l'adversaire pourra le lui reprendre.
+    st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, taken: ev.takes ? [card, ...ev.captured, ...ev.stolen] : [] };
     if (ev.bonte) addPoints(st, seat, ev.bonte, ev.chain >= 2 && ev.bonte === 10 ? 'Bonte (3e de suite)' : ev.bonte === 5 ? 'Bonte (2e de suite)' : 'Bonte');
     if (ev.missa) addPoints(st, seat, 1, 'Missa');
     if (st.phase !== 'gameOver') resolveAnnounces(st);
@@ -365,7 +374,7 @@
     let best = null, bestScore = -Infinity;
     for (const card of hand) {
       const ev = evaluate(st, seat, card);
-      let s = (ev.bonte + ev.missa) * 10 + (ev.takes ? ev.captured.length + 1 : 0) * 2;
+      let s = (ev.bonte + ev.missa) * 10 + (ev.takes ? ev.captured.length + ev.stolen.length + 1 : 0) * 2;
       if (!ev.takes) {
         const mine = hand.filter(c => c.v === card.v).length;
         const onTable = st.table.filter(c => c.v === card.v).length;

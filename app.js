@@ -480,12 +480,12 @@
     const cap = app.cap && lm && app.cap.seq === lm.seq ? app.cap : null;
     if (cap) {
       if (cap.capture) {
-        tableCards = (lm.tableBefore || v.table.concat(lm.capturedCards)).concat([lm.card]);
+        tableCards = (lm.tableBefore || v.table.concat(lm.capturedCards)).concat(lm.stolen || [], [lm.card]);
         lm.capturedCards.forEach(c => (mark[c.id] = cap.stage === 2 ? 'taken' : 'target'));
       }
       mark[lm.card.id] = cap.stage === 0 ? 'incoming' : cap.stage === 1 ? 'fresh played' : 'taken';
     } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
-    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0)} cartes</span>`).join('')}</div>`;
+    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0) + (cap && cap.capture && lm.victimTeam === t ? lm.stolen.length : 0)} cartes</span>`).join('')}</div>`;
     if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending, cap.fin ? FLY * 2 : FLY); app.flyPending = null; }
     renderFinale(v, cap);
     // moi

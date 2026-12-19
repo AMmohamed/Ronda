@@ -31,6 +31,9 @@ D'une donne à l'autre, les cartes ramassées sont reprises sans être mélangé
 ## Compte des cartes
 En fin de donne, l'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe (ex. 24 contre 16 : 8 points).
 
+## Bonte
+Rejouer la valeur que l'adversaire vient de jouer : 1 point (5 pour la 2e de suite, 10 pour la 3e). La Bonte interrompt sa ramasse : on lui reprend sa carte et tout ce qu'il venait de ramasser.
+
 ## Annonces (Ronda, 2 Rondas, Tringa)
 Après chaque distribution, chacun est libre d'annoncer sa combinaison avant de jouer sa première carte : Ronda (une paire) 1 point, 2 Rondas 2 points, Tringa 5 points. Quand tout le monde a joué une carte, la plus forte annonce remporte tous les points annoncés.
 Une combinaison non annoncée peut être dénoncée par l'équipe adverse (bouton « Ronda cachée ? ») dès que deux de ses cartes ont été jouées : les points vont alors à l'équipe qui dénonce. Une fausse dénonciation donne 1 point à l'autre équipe.
