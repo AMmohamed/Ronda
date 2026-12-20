@@ -161,10 +161,11 @@
       code: app.code, started: app.started, seatsN: app.seatsN, waGroup: localStorage.getItem('ronda.waGroup') || '',
       seats: app.seats.map((s, i) => ({ name: seatName(i), human: !!s.clientId, connected: !!s.connected, host: i === 0 })),
       spectators: app.spectators.map(c => c.name),
+      teamNames: app.teamNames || ['', ''],
     };
   }
   function broadcast() {
-    if (app.game) app.game.names = app.seats.map((_, i) => seatName(i));
+    if (app.game) { app.game.names = app.seats.map((_, i) => seatName(i)); app.game.customTeamNames = app.teamNames || null; }
     const lobby = lobbyInfo();
     for (const [, c] of app.conns) {
       const seat = app.seats.findIndex(s => s.clientId === c.clientId);
@@ -232,12 +233,12 @@
   function hostDeal(seat, action, method) {
     const g = app.game;
     if (!g || g.phase !== 'dealing' || g.dealer !== seat || !isHumanTurn(seat)) return;
-    try { if (action === 'dmss') { if (!g.dmssDone) R.dmss(g, seat); } else R.deal(g, seat, method); } catch (e) { return; }
+    try { if (action === 'dmss') R.dmss(g, seat); else R.deal(g, seat, method); } catch (e) { return; }
     broadcast();
   }
   function startGame() {
     app.started = true;
-    app.game = R.createGame({ seats: app.seatsN, names: app.seats.map((_, i) => seatName(i)) });
+    app.game = R.createGame({ seats: app.seatsN, names: app.seats.map((_, i) => seatName(i)), teamNames: app.teamNames || null });
     app.lastLogId = 0;
     broadcast();
   }
@@ -246,9 +247,21 @@
     app.seats[0] = { clientId: app.clientId, name: app.name, connected: true };
     app.spectators = [];
   }
+  const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  function nameTaken(name, clientId) {
+    return app.seats.some(s => s.clientId && s.clientId !== clientId && sameName(s.name, name))
+      || app.spectators.some(e => e.clientId !== clientId && sameName(e.name, name));
+  }
   function onHello(entry, msg) {
     entry.clientId = String(msg.clientId || entry.conn.peer).slice(0, 20);
     entry.name = String(msg.name || 'Invité').slice(0, 14);
+    // Deux personnes ne peuvent pas avoir le même prénom à une table.
+    if (nameTaken(entry.name, entry.clientId)) {
+      try { entry.conn.send({ t: 'nameTaken', name: entry.name }); } catch (e) { /* ignoré */ }
+      app.conns.delete(entry.conn.peer);
+      setTimeout(() => { try { entry.conn.close(); } catch (e) { /* ignoré */ } }, 500);
+      return;
+    }
     let seat = app.seats.findIndex(s => s.clientId === entry.clientId);
     if (seat < 0) seat = app.seats.findIndex((s, i) => i > 0 && !s.clientId);
     if (seat < 0) seat = app.seats.findIndex((s, i) => i > 0 && !s.connected); // place d'un absent
@@ -327,13 +340,14 @@
     code = (code || '').trim().toUpperCase();
     if (code.length !== 6) { toast('Le code fait 6 caractères'); return; }
     app.name = name; app.role = 'guest'; app.code = code;
+    app.connected = false; app.nameRefused = false; const attempt = app.attempt = (app.attempt || 0) + 1;
     // Tant que l'hôte n'a pas répondu, l'invité ne voit pas les boutons de l'hôte.
     $('lobbyCode').textContent = code; $('lobbyRole').textContent = 'Invité';
     ['btnStart', 'waPanel', 'btnShareWa'].forEach(id => ($(id).style.display = 'none'));
     show('lobby'); $('lobbyMsg').textContent = 'Connexion à la table…';
     const peer = new Peer(await peerOpts());
     app.peer = peer;
-    setTimeout(() => connFailed(peer.open
+    setTimeout(() => app.attempt === attempt && connFailed(peer.open
       ? "La table ne répond pas. L'hôte a peut-être fermé l'appli, ou le réseau bloque la connexion (essaie en wifi)."
       : 'Le service de mise en relation ne répond pas. Vérifie ta connexion Internet.'), CONNECT_TIMEOUT);
     peer.on('open', () => {
@@ -344,8 +358,19 @@
         conn.send({ t: 'hello', name: app.name, clientId: app.clientId });
         setInterval(() => { if (conn.open) conn.send({ t: 'ping' }); }, 2000);
       });
-      conn.on('data', msg => { if (msg && msg.t === 'state') receive(msg); });
-      conn.on('close', () => { toast("L'hôte a fermé la table"); $('lobbyMsg').textContent = "L'hôte a fermé la table."; });
+      conn.on('data', msg => {
+        if (msg && msg.t === 'state') receive(msg);
+        else if (msg && msg.t === 'nameTaken') {
+          app.connected = true; // pas de message d'échec réseau
+          app.nameRefused = true;
+          if (app.peer) app.peer.destroy();
+          show('home');
+          $('netWarn').textContent = '« ' + msg.name + " » est déjà pris à cette table : choisis un autre prénom, puis « Rejoindre ».";
+          $('name').focus(); $('name').select();
+        }
+      });
+      conn.on('close', () => {
+        if (app.nameRefused) return; toast("L'hôte a fermé la table"); $('lobbyMsg').textContent = "L'hôte a fermé la table."; });
     });
     peer.on('error', err => {
       if (err.type === 'peer-unavailable') { app.connected = false; connFailed("Table introuvable : l'hôte a fermé la table ou le lien est ancien. Demande-lui un nouveau lien."); }
@@ -365,7 +390,11 @@
     $('lobbyCode').textContent = L.code;
     const isHost = app.role === 'host';
     $('lobbyRole').textContent = isHost ? 'Hôte' : app.mySeat !== null ? 'Joueur' : 'Spectateur';
-    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}</span><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'}${' · équipe ' + (i % 2 ? 'B' : 'A')}</span></div>`).join('');
+    const tn = t => (L.teamNames && L.teamNames[t]) || (t === 0 ? 'Équipe A' : 'Équipe B');
+    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}${i === 2 ? ' <small>· coéquipier</small>' : ''}</span><span class="row" style="gap:6px"><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'} · ${esc(tn(i % 2))}</span>${isHost && !L.started && i !== 0 && i !== 2 ? `<button class="ghost mate" data-seat="${i}" style="padding:4px 8px;font-size:12px">Coéquipier</button>` : ''}</span></div>`).join('');
+    $('teamPanel').style.display = isHost && !L.started ? '' : 'none';
+    if (document.activeElement !== $('teamA')) $('teamA').value = (L.teamNames && L.teamNames[0]) || '';
+    if (document.activeElement !== $('teamB')) $('teamB').value = (L.teamNames && L.teamNames[1]) || '';
     $('specList').textContent = L.spectators.length ? L.spectators.join(', ') : 'Aucun';
     $('btnStart').style.display = isHost ? '' : 'none';
     $('waPanel').style.display = isHost ? '' : 'none';
@@ -501,8 +530,8 @@
     const iDeal = me !== null && v.phase === 'dealing' && v.dealer === me && !app.anim;
     $('dealPanel').style.display = iDeal ? '' : 'none';
     if (iDeal) {
-      $('btnDmss').disabled = v.dmssDone;
-      $('btnDmss').textContent = v.dmssDone ? 'Dmss fait' : 'Dmss (mélanger)';
+      $('btnDmss').disabled = false;
+      $('btnDmss').textContent = v.dmssCount ? 'Dmss encore (' + v.dmssCount + ')' : 'Dmss (mélanger)';
       $('dealTitle').textContent = `Tu distribues ${v.dealNo === 0 ? 4 : 3} cartes chacun`;
     }
     // statut
@@ -615,6 +644,16 @@
   $('btnSolo').onclick = () => createTable(true);
   $('btnJoin').onclick = () => joinTable($('joinCode').value);
   $('btnStart').onclick = () => startGame();
+  // Choisir son coéquipier : la personne choisie passe en face de l'hôte (place 3).
+  $('seatList').addEventListener('click', e => {
+    const b = e.target.closest('.mate'); if (!b || app.role !== 'host' || app.started) return;
+    const i = +b.dataset.seat;
+    [app.seats[2], app.seats[i]] = [app.seats[i], app.seats[2]];
+    broadcast();
+  });
+  const saveTeams = () => { app.teamNames = [$('teamA').value.trim().slice(0, 20), $('teamB').value.trim().slice(0, 20)]; localStorage.setItem('ronda.teams', JSON.stringify(app.teamNames)); broadcast(); };
+  $('teamA').onchange = saveTeams; $('teamB').onchange = saveTeams;
+  try { app.teamNames = JSON.parse(localStorage.getItem('ronda.teams')) || null; } catch (e) { app.teamNames = null; }
   $('btnShareWa').onclick = shareWa;
   $('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(inviteLink()).then(() => toast('Lien copié'), () => toast(inviteLink())); };
   $('btnCall').onclick = openCall;

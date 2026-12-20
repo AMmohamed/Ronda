@@ -14,6 +14,9 @@ Ensuite : l'hôte ouvre la page, « Créer une table et inviter », puis « Invi
 Chaque invité ouvre le lien, tape son prénom et rejoint. Au-delà des places, on arrive en spectateur.
 L'hôte lance la partie ; les places vides sont jouées par l'IA. Si un invité part, l'IA le remplace et il peut revenir avec le même lien.
 
+## Salon
+L'hôte choisit son coéquipier (bouton « Coéquipier ») et peut donner un nom à chaque équipe. Deux joueurs ne peuvent pas avoir le même prénom à une table.
+
 ## Appel WhatsApp
 Dans le salon, l'hôte colle une fois le lien de son groupe WhatsApp. Le bouton « Appel » ouvre alors le groupe pour tout le monde ; chacun lance l'appel depuis WhatsApp.
 
@@ -26,7 +29,7 @@ Le distributeur change à chaque donne. Avant chaque distribution (4 cartes chac
 - une carte à lui, puis à son partenaire, puis à l'adversaire de droite, puis à celui de gauche ;
 - ou une carte à chacun dans le sens inverse des aiguilles d'une montre.
 Les cartes sont prises une par une sur le paquet : la méthode change vraiment qui reçoit quoi.
-D'une donne à l'autre, les cartes ramassées sont reprises sans être mélangées : seul le dmss les mélange.
+D'une donne à l'autre, sans dmss, les cartes repartent dans l'ordre de la ramasse, paquet par paquet (tas de l'équipe du distributeur dessous). Chaque dmss est un vrai mélange à l'américaine : un seul garde beaucoup de l'ordre, il en faut 6 ou 7 pour un paquet vraiment aléatoire. Le distributeur peut en faire autant qu'il veut.
 
 ## Compte des cartes
 En fin de donne, l'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe (ex. 24 contre 16 : 8 points).

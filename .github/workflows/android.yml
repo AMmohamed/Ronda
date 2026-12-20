@@ -32,9 +32,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        # La version 1 a été construite à part : les builds GitHub partent de 3 (1 et 2 construits à part).
+        # La version 1 a été construite à part : les builds GitHub partent de 4 (1 à 3 construits à part).
         run: |
-          export VERSION_CODE=$((GITHUB_RUN_NUMBER + 2)) VERSION_NAME="1.0.$((GITHUB_RUN_NUMBER + 2))"
+          export VERSION_CODE=$((GITHUB_RUN_NUMBER + 3)) VERSION_NAME="1.0.$((GITHUB_RUN_NUMBER + 3))"
           chmod +x gradlew && ./gradlew bundleRelease
       - uses: actions/upload-artifact@v4
         with:

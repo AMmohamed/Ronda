@@ -14,6 +14,21 @@
     for (const s of SUITS) for (const v of VALUES) d.push({ id: v + '-' + s, v, s });
     return d;
   }
+  // Dmss : un vrai mélange à l'américaine (modèle Gilbert-Shannon-Reeds).
+  // On coupe le paquet à peu près en deux, puis on entrelace les deux moitiés
+  // en laissant tomber les cartes d'un côté ou de l'autre. Un seul dmss garde
+  // beaucoup de l'ordre d'avant ; il en faut 6 ou 7 pour un paquet vraiment aléatoire.
+  function riffle(a, rnd) {
+    let cut = 0;
+    for (let i = 0; i < a.length; i++) if (rnd() < 0.5) cut++;
+    const left = a.slice(0, cut), right = a.slice(cut), out = [];
+    while (left.length || right.length) {
+      const takeLeft = rnd() < left.length / (left.length + right.length);
+      out.push(takeLeft ? left.shift() : right.shift());
+    }
+    for (let i = 0; i < a.length; i++) a[i] = out[i];
+    return a;
+  }
   function shuffle(a, rnd) {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
@@ -27,6 +42,7 @@
     const st = {
       n, teamOf, nTeams,
       names: opts.names ? opts.names.slice() : [...Array(n)].map((_, i) => 'Joueur ' + (i + 1)),
+      customTeamNames: opts.teamNames || null,
       scores: Array(nTeams).fill(0),
       target: opts.target || TARGET,
       dealer: Math.floor((opts.rnd || Math.random)() * n),
@@ -39,6 +55,7 @@
   }
 
   function teamName(st, t) {
+    if (st.customTeamNames && st.customTeamNames[t]) return st.customTeamNames[t];
     if (st.n === 4) return t === 0 ? st.names[0] + ' et ' + st.names[2] : st.names[1] + ' et ' + st.names[3];
     return st.names[t];
   }
@@ -75,7 +92,10 @@
     st.dealer = (st.dealer + 1) % st.n;
     // On reprend les cartes ramassées dans l'ordre (tas de l'équipe A puis de l'équipe B),
     // sans les mélanger : seul le « dmss » du distributeur mélange. Première donne : paquet mélangé.
-    const prev = st.piles ? st.piles.flat() : [];
+    // Sans dmss, les cartes repartent dans l'ordre de la ramasse, paquet par paquet :
+    // le tas de l'équipe du distributeur dessous, celui de l'autre équipe dessus.
+    const dt = st.teamOf[st.dealer];
+    const prev = st.piles ? st.piles.filter((_, t) => t !== dt).flat().concat(st.piles[dt]) : [];
     st.deck = prev.length === 40 ? prev : shuffle(newDeck(), st.rnd);
     st.table = [];
     st.dealNo = 0;
@@ -101,13 +121,15 @@
   function dealRound(st) {
     st.phase = 'dealing';
     st.dmssDone = false;
+    st.dmssCount = 0;
   }
 
   function dmss(st, seat) {
     if (st.phase !== 'dealing' || seat !== st.dealer) throw new Error("Ce n'est pas toi qui distribues");
-    shuffle(st.deck, st.rnd || Math.random);
+    riffle(st.deck, st.rnd || Math.random);
     st.dmssDone = true;
-    log(st, st.names[seat] + ' fait dmss (mélange les cartes)', 'deal');
+    st.dmssCount = (st.dmssCount || 0) + 1;
+    log(st, st.names[seat] + ' fait dmss' + (st.dmssCount > 1 ? ' (' + st.dmssCount + 'e fois)' : ''), 'deal');
   }
 
   // 4 cartes chacun à la première distribution, puis 3. Les cartes sont prises
@@ -132,7 +154,8 @@
 
   function aiDeal(st, rnd) {
     rnd = rnd || Math.random;
-    if (rnd() < 0.5) dmss(st, st.dealer);
+    const k = rnd() < 0.3 ? 0 : 1 + Math.floor(rnd() * 7);
+    for (let i = 0; i < k; i++) dmss(st, st.dealer);
     deal(st, st.dealer, rnd() < 0.5 ? 'equipe' : 'sens');
   }
 
@@ -352,7 +375,7 @@
   function viewFor(st, seat) {
     return {
       n: st.n, teamOf: st.teamOf, nTeams: st.nTeams, names: st.names, scores: st.scores, target: st.target,
-      phase: st.phase, winner: st.winner, turn: st.turn, dealer: st.dealer, handNo: st.handNo, dealNo: st.dealNo, dmssDone: !!st.dmssDone,
+      phase: st.phase, winner: st.winner, turn: st.turn, dealer: st.dealer, handNo: st.handNo, dealNo: st.dealNo, dmssDone: !!st.dmssDone, dmssCount: st.dmssCount || 0,
       table: st.table, deckCount: st.deck.length,
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
@@ -389,6 +412,6 @@
     return best.id;
   }
 
-  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
+  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, riffle, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

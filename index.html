@@ -144,6 +144,10 @@
   <div class="panel">
     <div class="hint">Places</div>
     <div id="seatList"></div>
+    <div id="teamPanel" style="display:none;margin-top:10px">
+      <div class="hint">Noms des équipes (facultatif)</div>
+      <div class="row" style="flex-wrap:nowrap"><input id="teamA" maxlength="20" placeholder="Équipe A (toi)" style="margin:0"><input id="teamB" maxlength="20" placeholder="Équipe B" style="margin:0"></div>
+    </div>
     <div class="hint" style="margin-top:10px">Spectateurs</div>
     <div id="specList" class="hint">Aucun</div>
   </div>
@@ -194,7 +198,7 @@
 <div class="overlay" id="overlay"><div class="panel" id="overlayBox"></div></div>
 
 <script src="vendor/peerjs.min.js"></script>
-<script src="engine.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="engine.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
