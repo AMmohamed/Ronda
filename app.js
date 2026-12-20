@@ -3,12 +3,11 @@
 // spectateurs se connectent à lui en direct (WebRTC via PeerJS).
 (function () {
   'use strict';
-  const R = window.Ronda;
+  const R = window.Ronda, I18N = window.I18N, T = I18N.T;
   const $ = id => document.getElementById(id);
   const PREFIX = 'ronda-v1-';
-  const AI_NAMES = ['Ali (IA)', 'Nora (IA)', 'Karim (IA)', 'Samia (IA)'];
+  const AI_NAMES = ['Ali', 'Nora', 'Karim', 'Samia'];
   const SUIT_ICON = { oros: '🪙', copas: '🏆', espadas: '🗡️', bastos: '🪵' };
-  const SUIT_NAME = { oros: 'Oros', copas: 'Copas', espadas: 'Espadas', bastos: 'Bastos' };
   const FAST = new URLSearchParams(location.search).has('fast'); // tests automatiques
   const AI_DELAY = FAST ? 20 : 900,
   // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
@@ -100,8 +99,8 @@
   function setMuted(m) { muted = m; localStorage.setItem('ronda.muted', m ? '1' : '0'); $('btnSound').textContent = m ? '🔇' : '🔊'; }
   const toastQueue = [];
   let toastBusy = false;
-  function queueToast(text) {
-    toastQueue.push(text);
+  function queueToast(text, points) {
+    toastQueue.push({ text, points });
     while (toastQueue.length > 3) toastQueue.shift();
     if (!toastBusy) nextToast();
   }
@@ -109,9 +108,9 @@
     const t = $('toast');
     if (!toastQueue.length) { toastBusy = false; t.style.display = 'none'; return; }
     toastBusy = true;
-    const txt = toastQueue.shift();
-    t.textContent = txt; t.style.display = 'block';
-    if (/\(\+\d+\)/.test(txt)) sfx('points');
+    const item = toastQueue.shift();
+    t.textContent = item.text; t.style.display = 'block';
+    if (item.points) sfx('points');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(nextToast, FAST ? 30 : 2000);
   }
@@ -122,14 +121,14 @@
   const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   function inviteLink() { return (IN_APP ? WEB_URL : location.origin + location.pathname) + '?table=' + app.code + (SIGNAL ? '&signal=' + SIGNAL : ''); }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function getName() { const n = $('name').value.trim(); if (!n) { toast('Tape ton prénom'); $('name').focus(); return null; } localStorage.setItem('ronda.name', n); return n.slice(0, 14); }
+  function getName() { const n = $('name').value.trim(); if (!n) { toast(T('typeName')); $('name').focus(); return null; } localStorage.setItem('ronda.name', n); return n.slice(0, 14); }
   // Points en Rchoom : un bâtonnet vaut 5 points, une pierre 1 point.
   function rchoom(n) {
     const sticks = Math.floor(n / 5), stones = n % 5;
     const html = '<span class="stick"></span>'.repeat(sticks) + '<span class="stone"></span>'.repeat(stones);
-    return `<span class="rchoom" title="${n} points">${html || '<span class="zero">–</span>'}</span>`;
+    return `<span class="rchoom" title="${T('points', { n })}">${html || '<span class="zero">–</span>'}</span>`;
   }
-  function cardHtml(c, extra) { return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${SUIT_NAME[c.s]}</span></div>`; }
+  function cardHtml(c, extra) { return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${T('suit.' + c.s)}</span></div>`; }
 
   // ---------- WhatsApp ----------
   function waGroupLink() { return (app.lobby && app.lobby.waGroup) || ''; }
@@ -138,23 +137,30 @@
   function openCall() {
     const g = waGroupLink();
     if (g) { openOut(g); return; }
-    toast(app.role === 'guest' ? "L'hôte n'a pas mis de lien de groupe : choisis la discussion dans WhatsApp" : 'Astuce : colle le lien du groupe WhatsApp dans le salon');
-    setTimeout(() => openOut('https://wa.me/?text=' + encodeURIComponent('On lance l\'appel pour la Ronda ?')), 900);
+    toast(app.role === 'guest' ? T('noGroupGuest') : T('noGroupHost'));
+    setTimeout(() => openOut('https://wa.me/?text=' + encodeURIComponent(T('callText'))), 900);
   }
   // Ouvre WhatsApp à côté, sans jamais quitter la page : si l'hôte quittait la
   // page, sa table fermerait et les invités ne pourraient plus se connecter.
   function openOut(url) {
     const w = window.open(url, '_blank');
-    if (!w) toast('Autorise les fenêtres pour ce site, puis réessaie');
+    if (!w) toast(T('allowPopups'));
   }
   function shareWa() {
-    const txt = `On joue à la Ronda ? Rejoins ma table : ${inviteLink()} (code ${app.code})`;
+    const txt = T('shareText', { link: inviteLink(), code: app.code });
     openOut('https://wa.me/?text=' + encodeURIComponent(txt));
-    toast('Après l\'envoi, reviens ici : la table reste ouverte tant que cette page est ouverte');
+    toast(T('afterShare'));
   }
 
   // ---------- hôte ----------
-  function seatName(i) { const s = app.seats[i]; return s.clientId ? s.name + (s.connected ? '' : ' (absent)') : AI_NAMES[i - 1] || 'IA'; }
+  // Prénom brut : chaque appareil ajoute lui-même « (IA) » ou « (absent) » dans sa langue.
+  function seatName(i) { const s = app.seats[i]; return s.clientId ? s.name : AI_NAMES[i - 1] || 'IA'; }
+  function displayName(s) { return s.human ? s.name + (s.connected ? '' : ' (' + T('absent') + ')') : s.name + ' (' + T('ai') + ')'; }
+  function teamLabel(v, t) {
+    const c = v.customTeamNames && v.customTeamNames[t];
+    if (c) return c;
+    return T('and', { a: v.names[t], b: v.names[t + 2] });
+  }
   function isHumanTurn(i) { const s = app.seats[i]; return !!(s.clientId && s.connected); }
   function lobbyInfo() {
     return {
@@ -268,10 +274,10 @@
     if (seat > 0) {
       app.seats[seat] = { clientId: entry.clientId, name: entry.name, connected: true };
       app.spectators = app.spectators.filter(c => c !== entry);
-      toast(entry.name + ' rejoint la table');
+      toast(T('joined', { name: entry.name }));
     } else {
       if (!app.spectators.includes(entry)) app.spectators.push(entry);
-      toast(entry.name + ' regarde en spectateur');
+      toast(T('watching', { name: entry.name }));
     }
     broadcast();
   }
@@ -283,7 +289,7 @@
     if (seat > 0) {
       if (app.started) app.seats[seat].connected = false; // l'IA joue à sa place, il peut revenir
       else app.seats[seat] = { clientId: null, name: '', connected: false };
-      toast(entry.name + ' est parti' + (app.started ? ", l'IA prend sa place" : ''));
+      toast(T(app.started ? 'leftAi' : 'left', { name: entry.name }));
     }
     broadcast();
   }
@@ -295,13 +301,13 @@
     openHostPeer();
   }
   async function openHostPeer() {
-    $('lobbyMsg').textContent = 'Ouverture de la table…';
+    $('lobbyMsg').textContent = T('opening');
     show('lobby');
     const peer = new Peer(PREFIX + app.code, await peerOpts());
     app.peer = peer;
-    const timer = setTimeout(() => { if (!peer.open) connFailed('Impossible d\'ouvrir la table : le service de mise en relation ne répond pas.'); }, CONNECT_TIMEOUT);
+    const timer = setTimeout(() => { if (!peer.open) connFailed(T('openFail')); }, CONNECT_TIMEOUT);
     peer.on('open', () => {
-      clearTimeout(timer); $('lobbyMsg').textContent = location.protocol === 'file:' ? "Page ouverte en local : le lien ne marchera pas chez les autres, donne-leur le code ou mets la page en ligne." : 'Table ouverte. Partage le lien, puis reviens ici : la table vit sur ton téléphone, garde cette page ouverte et l\'écran allumé.'; broadcast(); });
+      clearTimeout(timer); $('lobbyMsg').textContent = location.protocol === 'file:' ? T('localPage') : T('tableOpen'); broadcast(); });
     peer.on('connection', conn => {
       const entry = { conn, clientId: null, name: '', lastSeen: Date.now() };
       app.conns.set(conn.peer, entry);
@@ -318,7 +324,7 @@
     });
     peer.on('error', err => {
       if (err.type === 'unavailable-id') { peer.destroy(); app.code = newCode(); openHostPeer(); return; }
-      connFailed('Problème de connexion (' + err.type + ').');
+      connFailed(T('connProblem', { e: err.type }));
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignoré */ } });
     // Un invité qui ferme l'appli n'envoie pas toujours de « close » : on surveille ses signes de vie.
@@ -332,24 +338,23 @@
   // Échec de connexion : message clair + bouton pour réessayer.
   function connFailed(text) {
     if (app.connected) return;
-    $('lobbyMsg').innerHTML = esc(text) + '<br><button id="btnRetry" style="margin-top:10px">Réessayer</button>';
+    $('lobbyMsg').innerHTML = esc(text) + '<br><button id="btnRetry" style="margin-top:10px">' + esc(T('retry')) + '</button>';
     $('btnRetry').onclick = () => location.reload();
   }
   async function joinTable(code) {
     const name = getName(); if (!name) return;
     code = (code || '').trim().toUpperCase();
-    if (code.length !== 6) { toast('Le code fait 6 caractères'); return; }
+    if (code.length !== 6) { toast(T('code6')); return; }
     app.name = name; app.role = 'guest'; app.code = code;
     app.connected = false; app.nameRefused = false; const attempt = app.attempt = (app.attempt || 0) + 1;
     // Tant que l'hôte n'a pas répondu, l'invité ne voit pas les boutons de l'hôte.
-    $('lobbyCode').textContent = code; $('lobbyRole').textContent = 'Invité';
+    $('lobbyCode').textContent = code; $('lobbyRole').textContent = T('guest');
     ['btnStart', 'waPanel', 'btnShareWa'].forEach(id => ($(id).style.display = 'none'));
-    show('lobby'); $('lobbyMsg').textContent = 'Connexion à la table…';
+    show('lobby'); $('lobbyMsg').textContent = T('connecting');
     const peer = new Peer(await peerOpts());
     app.peer = peer;
     setTimeout(() => app.attempt === attempt && connFailed(peer.open
-      ? "La table ne répond pas. L'hôte a peut-être fermé l'appli, ou le réseau bloque la connexion (essaie en wifi)."
-      : 'Le service de mise en relation ne répond pas. Vérifie ta connexion Internet.'), CONNECT_TIMEOUT);
+      ? T('noAnswer') : T('noSignal')), CONNECT_TIMEOUT);
     peer.on('open', () => {
       const conn = peer.connect(PREFIX + code, { reliable: true });
       app.hostConn = conn;
@@ -365,22 +370,56 @@
           app.nameRefused = true;
           if (app.peer) app.peer.destroy();
           show('home');
-          $('netWarn').textContent = '« ' + msg.name + " » est déjà pris à cette table : choisis un autre prénom, puis « Rejoindre ».";
+          $('netWarn').textContent = T('nameTaken', { name: msg.name });
           $('name').focus(); $('name').select();
         }
       });
       conn.on('close', () => {
-        if (app.nameRefused) return; toast("L'hôte a fermé la table"); $('lobbyMsg').textContent = "L'hôte a fermé la table."; });
+        if (app.nameRefused) return; toast(T('hostClosed')); $('lobbyMsg').textContent = T('hostClosedDot'); });
     });
     peer.on('error', err => {
-      if (err.type === 'peer-unavailable') { app.connected = false; connFailed("Table introuvable : l'hôte a fermé la table ou le lien est ancien. Demande-lui un nouveau lien."); }
-      else connFailed('Problème de connexion (' + err.type + ').');
+      if (err.type === 'peer-unavailable') { app.connected = false; connFailed(T('notFound')); }
+      else connFailed(T('connProblem', { e: err.type }));
     });
   }
+
+  // ---------- langue ----------
+  // Les prénoms et noms d'équipe sont recalculés sur chaque appareil, dans sa langue.
+  function localize() {
+    const v = app.view, L = app.lobby;
+    if (!v || !L) return;
+    v.names = v.names.map((n, i) => (L.seats[i] ? displayName(L.seats[i]) : n));
+    v.teamNames = v.teamNames.map((_, t) => teamLabel(v, t));
+  }
+  // Message de la partie (clé + paramètres envoyés par l'hôte) dans la langue de l'appareil.
+  function logText(e, v) {
+    const p = e.p || {}, nm = i => (v.names[i] != null ? v.names[i] : '?'), combo = c => T('combo.' + c);
+    switch (e.key) {
+      case 'pts': {
+        const wp = p.wp || {};
+        const why = T('why.' + p.why, { type: wp.type ? combo(wp.type) : '', target: wp.target != null ? nm(wp.target) : '', by: wp.by != null ? nm(wp.by) : '', v: wp.v });
+        return T('log.pts', { name: nm(p.seat), why, pts: p.pts });
+      }
+      case 'win': return T('log.win', { team: v.teamNames[p.team], pts: p.pts });
+      case 'cards': return T('log.cards', { team: v.teamNames[p.team], cards: p.cards, pts: p.pts });
+      case 'declare': case 'shows': return T('log.' + e.key, { name: nm(p.seat), type: combo(p.type), v: p.v });
+      default: return T('log.' + e.key, { name: nm(p.seat), n: p.n });
+    }
+  }
+  function renderLangs() {
+    $('langSeg').innerHTML = I18N.LANGS.map(l => `<button data-lang="${l}" class="${l === I18N.lang ? 'sel' : ''}">${esc(I18N.name(l))}</button>`).join('');
+  }
+  $('langSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    I18N.setLang(b.dataset.lang);
+    renderLangs();
+  });
+  I18N.apply(); renderLangs();
 
   // ---------- affichage commun ----------
   function receive(msg) {
     app.lobby = msg.lobby; app.mySeat = msg.seat; app.view = msg.view;
+    localize();
     if (msg.lobby && msg.lobby.started && msg.view) { show('game'); renderGame(); }
     else if (app.role !== 'solo') { show('lobby'); renderLobby(); }
   }
@@ -389,17 +428,17 @@
     const L = app.lobby; if (!L) return;
     $('lobbyCode').textContent = L.code;
     const isHost = app.role === 'host';
-    $('lobbyRole').textContent = isHost ? 'Hôte' : app.mySeat !== null ? 'Joueur' : 'Spectateur';
-    const tn = t => (L.teamNames && L.teamNames[t]) || (t === 0 ? 'Équipe A' : 'Équipe B');
-    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.name)}${i === 2 ? ' <small>· coéquipier</small>' : ''}</span><span class="row" style="gap:6px"><span class="tag">${s.host ? 'hôte' : s.human ? (s.connected ? 'joueur' : 'absent') : 'IA si personne'} · ${esc(tn(i % 2))}</span>${isHost && !L.started && i !== 0 && i !== 2 ? `<button class="ghost mate" data-seat="${i}" style="padding:4px 8px;font-size:12px">Coéquipier</button>` : ''}</span></div>`).join('');
+    $('lobbyRole').textContent = isHost ? T('host') : app.mySeat !== null ? T('player') : T('spectator');
+    const tn = t => (L.teamNames && L.teamNames[t]) || (t === 0 ? T('teamA') : T('teamB'));
+    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.human ? s.name : s.name + ' (' + T('ai') + ')')}${i === 2 ? ' <small>· ' + esc(T('teammate')) + '</small>' : ''}</span><span class="row" style="gap:6px"><span class="tag">${esc(s.host ? T('tagHost') : s.human ? (s.connected ? T('tagPlayer') : T('tagAbsent')) : T('aiIfNobody'))} · ${esc(tn(i % 2))}</span>${isHost && !L.started && i !== 0 && i !== 2 ? `<button class="ghost mate" data-seat="${i}" style="padding:4px 8px;font-size:12px">${esc(T('mateBtn'))}</button>` : ''}</span></div>`).join('');
     $('teamPanel').style.display = isHost && !L.started ? '' : 'none';
     if (document.activeElement !== $('teamA')) $('teamA').value = (L.teamNames && L.teamNames[0]) || '';
     if (document.activeElement !== $('teamB')) $('teamB').value = (L.teamNames && L.teamNames[1]) || '';
-    $('specList').textContent = L.spectators.length ? L.spectators.join(', ') : 'Aucun';
+    $('specList').textContent = L.spectators.length ? L.spectators.join(', ') : T('none');
     $('btnStart').style.display = isHost ? '' : 'none';
     $('waPanel').style.display = isHost ? '' : 'none';
     $('btnShareWa').style.display = isHost ? '' : 'none';
-    if (!isHost && app.hostConn && app.hostConn.open) $('lobbyMsg').textContent = "Connecté. L'hôte va lancer la partie.";
+    if (!isHost && app.hostConn && app.hostConn.open) $('lobbyMsg').textContent = T('connectedWait');
   }
 
   // ---------- animation de la distribution ----------
@@ -473,12 +512,12 @@
     for (let r = 0; r < 4; r++) {
       const i = (base + r) % 4, el = $('seat-' + POS[r]);
       const s = L.seats[i] || {};
-      const who = s.human ? (s.connected ? '' : 'IA en remplacement') : 'IA';
-      const rel = r === 0 ? (me === null ? '' : 'toi') : r === 2 ? 'partenaire' : 'adversaire';
+      const who = s.human ? (s.connected ? '' : T('aiReplacing')) : '';
+      const rel = r === 0 ? (me === null ? '' : T('you')) : r === 2 ? T('partner') : T('opponent');
       const backs = r === 0 && me !== null ? '' : `<div class="backs">${'<div class="back"></div>'.repeat(Math.min(v.handCounts[i], dealtSoFar(i)))}</div>`;
       el.className = 'seatbox ' + POS[r] + (v.teamOf[i] === myTeam ? ' teamA' : ' teamB') + (v.turn === i && v.phase === 'playing' ? ' turn' : '') + (v.dealer === i && v.phase === 'dealing' ? ' turn' : '');
       const canAccuse = me !== null && v.teamOf[i] !== v.teamOf[me] && v.phase !== 'gameOver';
-      el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="Distributeur">D</span>' : ''}</div><div class="meta">${[rel, who].filter(Boolean).join(' · ')}</div>${v.declared && v.declared[i] ? '<div class="annonce">a annoncé</div>' : ''}${backs}${canAccuse ? `<button class="accuse" data-seat="${i}">Ronda cachée ?</button>` : ''}`;
+      el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="' + esc(T('dealer')) + '">D</span>' : ''}</div><div class="meta">${esc([rel, who].filter(Boolean).join(' · '))}</div>${v.declared && v.declared[i] ? '<div class="annonce">' + esc(T('declared')) + '</div>' : ''}${backs}${canAccuse ? `<button class="accuse" data-seat="${i}">${esc(T('hiddenQ'))}</button>` : ''}`;
     }
     // table
     // Chaque carte jouée part de la place du joueur et vole jusqu'à la table (étape 0).
@@ -514,7 +553,7 @@
       }
       mark[lm.card.id] = cap.stage === 0 ? 'incoming' : cap.stage === 1 ? 'fresh played' : 'taken';
     } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
-    $('table').innerHTML = `<div class="deck">Paquet ${v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0)} · Donne ${v.handNo}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">Table vide</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? 'Nous' : 'Eux'} : ${v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0) + (cap && cap.capture && lm.victimTeam === t ? lm.stolen.length : 0)} cartes</span>`).join('')}</div>`;
+    $('table').innerHTML = `<div class="deck">${T('deck', { n: v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0), h: v.handNo })}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">' + T('emptyTable') + '</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0) + (cap && cap.capture && lm.victimTeam === t ? lm.stolen.length : 0) })}</span>`).join('')}</div>`;
     if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending, cap.fin ? FLY * 2 : FLY); app.flyPending = null; }
     renderFinale(v, cap);
     // moi
@@ -522,31 +561,31 @@
     if (myTurn && !app.wasMyTurn) sfx('turn');
     app.wasMyTurn = myTurn;
     if (me !== null) $('hand').innerHTML = (v.hand || []).slice(0, dealtSoFar(me)).map(c => cardHtml(c, myTurn ? 'playable' : '')).join('');
-    else $('hand').innerHTML = '<span class="tag">Tu regardes en spectateur</span>';
+    else $('hand').innerHTML = '<span class="tag">' + esc(T('watchingYou')) + '</span>';
     // annonce
     $('btnDeclare').style.display = v.myCombo && !app.anim ? '' : 'none';
-    if (v.myCombo) $('btnDeclare').textContent = 'Annoncer ma ' + v.myCombo;
+    if (v.myCombo) $('btnDeclare').textContent = T('declareBtn', { type: T('combo.' + v.myCombo) });
     // distributeur
     const iDeal = me !== null && v.phase === 'dealing' && v.dealer === me && !app.anim;
     $('dealPanel').style.display = iDeal ? '' : 'none';
     if (iDeal) {
       $('btnDmss').disabled = false;
-      $('btnDmss').textContent = v.dmssCount ? 'Dmss encore (' + v.dmssCount + ')' : 'Dmss (mélanger)';
-      $('dealTitle').textContent = `Tu distribues ${v.dealNo === 0 ? 4 : 3} cartes chacun`;
+      $('btnDmss').textContent = v.dmssCount ? T('dmssAgain', { n: v.dmssCount }) : T('dmss');
+      $('dealTitle').textContent = T('youDeal', { n: v.dealNo === 0 ? 4 : 3 });
     }
     // statut
     let status = '';
-    if (app.anim) status = v.names[v.lastDeal.dealer] + ' distribue…';
-    else if (v.phase === 'playing') status = myTurn ? 'À toi de jouer' : v.names[v.turn] + ' joue…';
-    else if (v.phase === 'dealing') status = iDeal ? 'À toi de distribuer' : v.names[v.dealer] + ' distribue…';
-    else if (v.phase === 'handEnd') status = 'Fin de la donne, la suivante arrive…';
-    else if (v.phase === 'gameOver') status = v.teamNames[v.winner] + (v.n === 4 ? ' gagnent !' : ' gagne !');
+    if (app.anim) status = T('dealing', { name: v.names[v.lastDeal.dealer] });
+    else if (v.phase === 'playing') status = myTurn ? T('yourTurn') : T('plays', { name: v.names[v.turn] });
+    else if (v.phase === 'dealing') status = iDeal ? T('yourDeal') : T('dealing', { name: v.names[v.dealer] });
+    else if (v.phase === 'handEnd') status = T('handEnd');
+    else if (v.phase === 'gameOver') status = T('wins', { team: v.teamNames[v.winner] });
     $('status').textContent = status;
     // journal + toasts
     if (app.anim) { renderOverlay(v); return; }
     // Nouveaux événements (sauf les coups, déjà visibles sur la table) : un message à la fois en haut.
     // En fin de donne, c'est l'écran de fin qui raconte : pas de message en haut.
-    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play' && e.kind !== 'quiet').forEach(e => queueToast(e.text));
+    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play' && e.kind !== 'quiet').forEach(e => queueToast(logText(e, v), e.kind === 'points'));
     if (v.log.length) app.lastLogId = Math.max(app.lastLogId, v.log[v.log.length - 1].id);
     renderOverlay(v);
   }
@@ -558,13 +597,13 @@
     $('table').classList.toggle('finale-on', lastRound || !!(cap && cap.fin));
     if (!lastRound) { f.style.display = 'none'; return; }
     const lc = v.lastCapturer;
-    const who = lc === null || lc === undefined ? 'Personne n\'a encore pris'
-      : `Dernière prise pour l'instant : <b>${esc(v.names[lc])}</b> avec un ${v.lastCaptureValue} (${lc === v.partnerOfDealer ? 'coéquipier du distributeur : pas de bonus' : bonusText(v.lastCaptureValue)})`;
+    const who = lc === null || lc === undefined ? esc(T('nobodyYet'))
+      : T('lastSoFar', { name: esc(v.names[lc]), v: v.lastCaptureValue, bonus: esc(lc === v.partnerOfDealer ? T('partnerNoBonus') : bonusText(v.lastCaptureValue)) });
     f.className = 'finale' + (left <= 2 ? ' hot' : '');
-    f.innerHTML = `<div class="ft">Dernier tour · plus que ${left} carte${left > 1 ? 's' : ''}</div><div>${who}</div><div class="fr">Finir avec un 1 : rien · un 12 : +10 · autre : +5 · coéquipier du distributeur : rien</div>`;
+    f.innerHTML = `<div class="ft">${esc(T('lastRound', { n: left }))}</div><div>${who}</div><div class="fr">${esc(T('finRule'))}</div>`;
     f.style.display = '';
   }
-  function bonusText(val) { const b = R.lastTakeBonus(val); return b ? '+' + b : 'pas de bonus'; }
+  function bonusText(val) { const b = R.lastTakeBonus(val); return b ? '+' + b : T('noBonus'); }
 
   // Fin de donne mise en scène, étape par étape.
   function renderEndReveal(v) {
@@ -579,19 +618,19 @@
       if (L && step === 0) sfx('drum');
       if (L && step === 1) sfx(L.pts ? 'fanfare' : 'nothing');
     }
-    let h = `<h3>Fin de la donne ${v.handNo}</h3>`;
+    let h = `<h3>${esc(T('handEndTitle', { h: v.handNo }))}</h3>`;
     if (L) {
-      h += `<div class="rv-title">Dernière prise</div>`;
+      h += `<div class="rv-title">${esc(T('lastTake'))}</div>`;
       if (step < 1) h += `<div class="drum">…</div>`;
       else {
         const good = L.team === myTeam;
         h += `<div class="rv-card">${cardHtml(L.card || { v: L.v, s: 'oros', id: 'x' }, '')}</div>`;
-        h += `<div class="rv-who ${good ? 'us' : 'them'}">${esc(L.name)} termine avec un ${L.v}</div>`;
-        h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${L.pts ? '+' + L.pts + ' pour ' + (good ? 'nous' : 'eux') : L.partner ? 'Pas de bonus (coéquipier du distributeur)' : 'Pas de bonus (un 1)'}</div>`;
+        h += `<div class="rv-who ${good ? 'us' : 'them'}">${esc(T('finishesWith', { name: v.names[L.seat], v: L.v }))}</div>`;
+        h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${esc(L.pts ? T('ptsFor', { n: L.pts, who: good ? T('usLow') : T('themLow') }) : L.partner ? T('noBonusPartner') : T('noBonusOne'))}</div>`;
       }
     }
-    if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? 'Nous' : 'Eux'} : ${t.cards} cartes${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');
-    if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">La donne suivante arrive…</p>`;
+    if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: t.cards })}${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');
+    if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">${esc(T('nextHand'))}</p>`;
     $('overlayBox').innerHTML = h;
   }
 
@@ -605,7 +644,7 @@
     } else if (v.phase === 'gameOver') {
       if (app.wonSounded !== v.handNo) { app.wonSounded = v.handNo; sfx('win'); }
       const host = app.role === 'host' || app.role === 'solo';
-      $('overlayBox').innerHTML = `<h3>${esc(v.teamNames[v.winner])} ${v.n === 4 ? 'gagnent' : 'gagne'} !</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? '<button id="btnAgain">Nouvelle partie</button>' : '<p class="hint">L\'hôte peut relancer une partie.</p>');
+      $('overlayBox').innerHTML = `<h3>${esc(T('wins', { team: v.teamNames[v.winner] }))}</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? `<button id="btnAgain">${esc(T('newGame'))}</button>` : `<p class="hint">${esc(T('hostRestart'))}</p>`);
       o.style.display = 'flex';
       if (host) $('btnAgain').onclick = () => { o.style.display = 'none'; startGame(); };
     } else o.style.display = 'none';
@@ -636,7 +675,7 @@
   document.querySelector('.board').addEventListener('click', e => {
     const b = e.target.closest('.accuse'); if (!b) return;
     const name = app.view.names[+b.dataset.seat];
-    if (confirm(name + " a une Ronda ou une Tringa qu'il n'a pas annoncée ?\nSi tu te trompes, son équipe gagne 1 point.")) announceAction('claim', +b.dataset.seat);
+    if (confirm(T('claimConfirm', { name }))) announceAction('claim', +b.dataset.seat);
   });
   $('btnDealEquipe').onclick = () => dealAction('deal', 'equipe');
   $('btnDealSens').onclick = () => dealAction('deal', 'sens');
@@ -655,7 +694,7 @@
   $('teamA').onchange = saveTeams; $('teamB').onchange = saveTeams;
   try { app.teamNames = JSON.parse(localStorage.getItem('ronda.teams')) || null; } catch (e) { app.teamNames = null; }
   $('btnShareWa').onclick = shareWa;
-  $('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(inviteLink()).then(() => toast('Lien copié'), () => toast(inviteLink())); };
+  $('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(inviteLink()).then(() => toast(T('copied')), () => toast(inviteLink())); };
   $('btnCall').onclick = openCall;
   setMuted(muted);
   $('btnSound').onclick = () => { setMuted(!muted); ac(); if (!muted) sfx('turn'); };
@@ -664,7 +703,7 @@
   $('waGroup').onchange = () => { localStorage.setItem('ronda.waGroup', $('waGroup').value.trim()); if (app.role === 'host') broadcast(); };
   const leave = () => { if (app.peer) app.peer.destroy(); location.href = location.pathname + (SIGNAL ? '?signal=' + SIGNAL : ''); };
   $('btnLeaveLobby').onclick = leave;
-  $('btnQuit').onclick = () => { if (confirm(app.role === 'host' ? 'Quitter arrête la partie pour tout le monde. Continuer ?' : 'Quitter la partie ?')) leave(); };
+  $('btnQuit').onclick = () => { if (confirm(app.role === 'host' ? T('quitHost') : T('quitGuest'))) leave(); };
 
   // Au retour sur la page (après WhatsApp), on reconnecte au service de mise en relation.
   document.addEventListener('visibilitychange', () => {
@@ -675,13 +714,13 @@
   $('name').value = localStorage.getItem('ronda.name') || '';
   if (typeof Peer === 'undefined') {
     $('btnCreate').disabled = true; $('btnJoin').disabled = true;
-    $('netWarn').textContent = 'Le module de connexion ne s\'est pas chargé (pas d\'Internet ?). Le jeu solo contre l\'IA reste disponible.';
+    $('netWarn').textContent = T('noPeer');
   }
   const qs = new URLSearchParams(location.search).get('table');
   if (qs) {
     $('joinCode').value = qs.toUpperCase();
     $('createPanel').style.display = 'none';
-    if ($('name').value) joinTable(qs); else toast('Tape ton prénom puis « Rejoindre »');
+    if ($('name').value) joinTable(qs); else toast(T('nameThenJoin'));
   }
   window.__ronda = app; // pour le débogage
 })();

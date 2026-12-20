@@ -14,6 +14,9 @@ Ensuite : l'hôte ouvre la page, « Créer une table et inviter », puis « Invi
 Chaque invité ouvre le lien, tape son prénom et rejoint. Au-delà des places, on arrive en spectateur.
 L'hôte lance la partie ; les places vides sont jouées par l'IA. Si un invité part, l'IA le remplace et il peut revenir avec le même lien.
 
+## Langues
+Français, anglais, darija (en lettres arabes) et arabe, au choix sur l'écran d'accueil. L'arabe et la darija s'affichent de droite à gauche. Chaque appareil affiche la partie dans sa propre langue : l'hôte peut jouer en français avec des invités en darija ou en anglais. Les textes sont dans `i18n.js`.
+
 ## Salon
 L'hôte choisit son coéquipier (bouton « Coéquipier ») et peut donner un nom à chaque équipe. Deux joueurs ne peuvent pas avoir le même prénom à une table.
 

@@ -60,16 +60,18 @@
     return st.names[t];
   }
 
-  function log(st, text, kind) {
+  // Les messages sont envoyés sous forme de clé + paramètres : chaque appareil
+  // les affiche dans sa propre langue (voir i18n.js).
+  function log(st, kind, key, p) {
     st.seq++;
-    st.log.push({ id: st.seq, text, kind: kind || 'info' });
+    st.log.push({ id: st.seq, kind: kind || 'info', key, p: p || {} });
     if (st.log.length > 40) st.log.shift();
   }
 
-  function addPoints(st, seat, pts, why) {
+  function addPoints(st, seat, pts, why, wp) {
     const t = st.teamOf[seat];
     st.scores[t] += pts;
-    log(st, st.names[seat] + ' : ' + why + ' (+' + pts + ')', 'points');
+    log(st, 'points', 'pts', { seat, pts, why, wp: wp || {} });
     checkWin(st);
   }
 
@@ -80,7 +82,7 @@
     if (winner !== null) {
       st.phase = 'gameOver';
       st.winner = winner;
-      log(st, teamName(st, winner) + (st.n === 4 ? ' gagnent' : ' gagne') + ' la partie avec ' + best + ' points !', 'win');
+      log(st, 'win', 'win', { team: winner, pts: best });
       return true;
     }
     return false;
@@ -106,7 +108,7 @@
     st.lastCaptureValue = null;
     st.turn = (st.dealer + 1) % st.n;
     st.handSummary = null;
-    log(st, 'Donne n°' + st.handNo + ' : ' + st.names[st.dealer] + ' distribue', 'quiet');
+    log(st, 'quiet', 'handStart', { hand: st.handNo, seat: st.dealer });
     dealRound(st);
   }
 
@@ -129,7 +131,7 @@
     riffle(st.deck, st.rnd || Math.random);
     st.dmssDone = true;
     st.dmssCount = (st.dmssCount || 0) + 1;
-    log(st, st.names[seat] + ' fait dmss' + (st.dmssCount > 1 ? ' (' + st.dmssCount + 'e fois)' : ''), 'deal');
+    log(st, 'deal', st.dmssCount > 1 ? 'dmssN' : 'dmss', { seat, n: st.dmssCount });
   }
 
   // 4 cartes chacun à la première distribution, puis 3. Les cartes sont prises
@@ -148,7 +150,7 @@
     st.phase = 'playing';
     st.dealSeq = (st.dealSeq || 0) + 1;
     st.lastDeal = { method, dmss: st.dmssDone, dealNo: st.dealNo, per, order, dealer: seat, seq: st.dealSeq };
-    log(st, st.names[seat] + ' distribue ' + per + ' cartes : ' + m.label.toLowerCase(), 'quiet');
+    log(st, 'quiet', 'dealt', { seat, per, method });
     startRoundAnnounces(st);
   }
 
@@ -195,7 +197,7 @@
   function declare(st, seat) {
     if (!canDeclare(st, seat)) throw new Error('Rien à annoncer');
     st.round.declared[seat] = true;
-    log(st, st.names[seat] + ' annonce ' + st.round.combos[seat].type, 'announce');
+    log(st, 'announce', 'declare', { seat, type: st.round.combos[seat].type });
   }
   // Quand chacun a joué sa première carte, on compare les annonces :
   // la plus forte gagne tous les points annoncés (égalité entre équipes : personne).
@@ -205,13 +207,13 @@
     r.resolved = true;
     const anns = r.combos.map((c, seat) => (c && r.declared[seat] ? Object.assign({ seat }, c) : null)).filter(Boolean);
     if (!anns.length) return;
-    anns.forEach(a => log(st, st.names[a.seat] + ' montre sa ' + a.type + ' de ' + a.v, 'announce'));
+    anns.forEach(a => log(st, 'announce', 'shows', { seat: a.seat, type: a.type, v: a.v }));
     const rank = a => a.pts * 100 + VALUES.indexOf(a.v);
     const top = Math.max(...anns.map(rank));
     const winners = anns.filter(a => rank(a) === top);
-    if (new Set(winners.map(a => st.teamOf[a.seat])).size > 1) { log(st, 'Annonces à égalité : personne ne marque', 'info'); return; }
+    if (new Set(winners.map(a => st.teamOf[a.seat])).size > 1) { log(st, 'info', 'annTie'); return; }
     const total = anns.reduce((t, a) => t + a.pts, 0);
-    addPoints(st, winners[0].seat, total, anns.length > 1 ? winners[0].type + ' la plus forte' : winners[0].type);
+    addPoints(st, winners[0].seat, total, anns.length > 1 ? 'comboBest' : 'combo', { type: winners[0].type });
   }
   // Une combinaison cachée est « découverte » quand deux cartes d'une de ses valeurs ont été jouées.
   function revealed(st, seat) {
@@ -226,10 +228,10 @@
     if (revealed(st, target)) {
       r.claimed[target] = true;
       const c = r.combos[target];
-      addPoints(st, by, c.pts, 'a découvert la ' + c.type + ' cachée de ' + st.names[target]);
+      addPoints(st, by, c.pts, 'found', { type: c.type, target });
       return true;
     }
-    addPoints(st, target, 1, 'fausse dénonciation de ' + st.names[by]);
+    addPoints(st, target, 1, 'falseClaim', { by });
     return false;
   }
   // IA : remarque une combinaison cachée de l'adversaire 7 fois sur 10.
@@ -306,15 +308,15 @@
       st.lastCapturer = seat;
       st.lastCaptureValue = card.v;
       st.lastCaptureCard = card;
-      log(st, st.names[seat] + ' joue ' + label(card) + (ev.captured.length ? ' et ramasse ' + ev.captured.map(label).join(', ') : '') + (ev.stolen.length ? ' et reprend ' + ev.stolen.length + ' carte(s) à ' + st.names[st.lastPlay.seat] : ''), 'play');
+      log(st, 'play', 'take', { seat, card: card.id, n: ev.captured.length + ev.stolen.length });
     } else {
       st.table.push(card);
-      log(st, st.names[seat] + ' pose ' + label(card), 'play');
+      log(st, 'play', 'put', { seat, card: card.id });
     }
     // Ce que ce coup a ramassé : une Bonte de l'adversaire pourra le lui reprendre.
     st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, taken: ev.takes ? [card, ...ev.captured, ...ev.stolen] : [] };
-    if (ev.bonte) addPoints(st, seat, ev.bonte, ev.chain >= 2 && ev.bonte === 10 ? 'Bonte (3e de suite)' : ev.bonte === 5 ? 'Bonte (2e de suite)' : 'Bonte');
-    if (ev.missa) addPoints(st, seat, 1, 'Missa');
+    if (ev.bonte) addPoints(st, seat, ev.bonte, ev.bonte === 10 ? 'bonte3' : ev.bonte === 5 ? 'bonte2' : 'bonte');
+    if (ev.missa) addPoints(st, seat, 1, 'missa');
     if (st.phase !== 'gameOver') resolveAnnounces(st);
     if (st.phase === 'gameOver') return ev;
     st.turn = (seat + 1) % st.n;
@@ -344,13 +346,13 @@
     st.handSummary = { teams: [], last };
     if (st.table.length) {
       st.piles[st.teamOf[taker]].push(...st.table);
-      log(st, st.names[taker] + ' ramasse les cartes restantes', 'info');
+      log(st, 'info', 'rest', { seat: taker });
       st.table = [];
     }
     if (last && last.pts) {
-      addPoints(st, last.seat, last.pts, 'dernière prise avec un ' + last.v);
+      addPoints(st, last.seat, last.pts, 'lastTake', { v: last.v });
       if (st.phase === 'gameOver') return;
-    } else if (last) log(st, last.name + (last.partner ? ' (coéquipier du distributeur) termine : pas de bonus' : ' termine avec un 1 : pas de bonus'), 'info');
+    } else if (last) log(st, 'info', last.partner ? 'noBonusPartner' : 'noBonus1', { seat: last.seat });
     // L'équipe qui a le plus de cartes marque la différence avec l'autre équipe.
     const most = Math.max(...st.piles.map(p => p.length));
     const summary = st.piles.map((p, t) => {
@@ -359,7 +361,7 @@
     });
     st.handSummary.teams = summary;
     summary.forEach(s => {
-      if (s.pts) { st.scores[s.team] += s.pts; log(st, s.name + ' : ' + s.cards + ' cartes (+' + s.pts + ')', 'points'); }
+      if (s.pts) { st.scores[s.team] += s.pts; log(st, 'points', 'cards', { team: s.team, cards: s.cards, pts: s.pts }); }
     });
     if (!checkWin(st)) st.phase = 'handEnd';
   }
@@ -384,6 +386,7 @@
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
       declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
+      customTeamNames: st.customTeamNames || null,
     };
   }
 
