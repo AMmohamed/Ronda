@@ -48,7 +48,7 @@
       dealer: Math.floor((opts.rnd || Math.random)() * n),
       handNo: 0,
       phase: 'idle',
-      log: [], seq: 0,
+      log: [], seq: 0, gameId: Math.random().toString(36).slice(2, 8),
     };
     startHand(st, opts.rnd);
     return st;
@@ -339,7 +339,7 @@
       st.lastCapturer = seat;
       st.lastCaptureValue = card.v;
       st.lastCaptureCard = card;
-      log(st, 'play', 'take', { seat, card: card.id, n: ev.captured.length + ev.stolen.length });
+      log(st, 'play', 'take', { seat, card: card.id, cap: ev.captured.map(c => c.id), stolen: ev.stolen.map(c => c.id), victim: ev.stolen.length ? st.lastPlay.seat : null });
     } else {
       st.table.push(card);
       log(st, 'play', 'put', { seat, card: card.id });
@@ -419,7 +419,7 @@
       pileCounts: st.piles.map(p => p.length),
       lastMove: st.lastMove || null, lastPlaySeat: bonteOpen(st.lastPlay) ? st.lastPlay.seat : null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
-      declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
+      declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-20), gameId: st.gameId, handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
       customTeamNames: st.customTeamNames || null,
     };

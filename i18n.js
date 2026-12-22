@@ -5,6 +5,10 @@
   const D = {};
 
   D.fr = {
+    mEquipe: 'lui, son partenaire, droite, gauche', mSens: 'une à chacun, sens inverse des aiguilles',
+    hist: 'Historique de la partie', histEmpty: 'Rien pour le moment.', newestFirst: 'Le plus récent en haut',
+    'log.handStart': 'Donne {hand} : {name} distribue', 'log.dealt': '{name} distribue {per} cartes ({method})', 'log.put': '{name} pose {card}',
+    'log.take': '{name} joue {card} et ramasse {cards}', 'log.takeNone': '{name} joue {card}', stolenPart: ', et reprend {cards} à {victim}', nothing: 'rien',
     roundEnd: 'Fin du tour : 3 secondes pour dénoncer une Ronda cachée…',
     'log.reveal': 'Annonces : {list}', comboOf: '{type} de {v}', andSep: ' et ',
     'log.penalty': '{name} (distributeur) ramasse le dernier avec un 1 : -{pts}', 'log.foundLater': '{name} découvre la {type} cachée de {target} : points à la fin du tour',
@@ -78,6 +82,10 @@
   };
 
   D.en = {
+    mEquipe: 'self, partner, right, left', mSens: 'one each, counter-clockwise',
+    hist: 'Game history', histEmpty: 'Nothing yet.', newestFirst: 'Newest at the top',
+    'log.handStart': 'Hand {hand}: {name} deals', 'log.dealt': '{name} deals {per} cards ({method})', 'log.put': '{name} lays {card}',
+    'log.take': '{name} plays {card} and takes {cards}', 'log.takeNone': '{name} plays {card}', stolenPart: ', and takes back {cards} from {victim}', nothing: 'nothing',
     roundEnd: 'End of the round: 3 seconds to call out a hidden Ronda…',
     'log.reveal': 'Declarations: {list}', comboOf: '{type} of {v}', andSep: ' & ',
     'log.penalty': '{name} (dealer) takes the last cards with a 1: -{pts}', 'log.foundLater': "{name} found {target}'s hidden {type}: points at the end of the round",
@@ -150,6 +158,10 @@
   };
 
   D.dar = {
+    mEquipe: 'هو، الشريك ديالو، اليمين، اليسار', mSens: 'وحدة لكل واحد، عكس عقارب الساعة',
+    hist: 'تاريخ الطرح', histEmpty: 'والو حتى لدابا.', newestFirst: 'الجديد لفوق',
+    'log.handStart': 'الجولة {hand}: {name} كيفرق', 'log.dealt': '{name} فرق {per} ورقات ({method})', 'log.put': '{name} حط {card}',
+    'log.take': '{name} لعب {card} وكلا {cards}', 'log.takeNone': '{name} لعب {card}', stolenPart: '، وخدا {cards} من {victim}', nothing: 'والو',
     roundEnd: 'سالات الدورة: 3 ثواني باش تكشف شي روندا مخبية…',
     'log.reveal': 'الإعلانات: {list}', comboOf: '{type} د {v}', andSep: ' و',
     'log.penalty': '{name} (اللي كيفرق) كلا اللخر بـ 1: -{pts}', 'log.foundLater': '{name} كشف {type} مخبية عند {target}: النقط فآخر الدورة',
@@ -222,6 +234,10 @@
   };
 
   D.ar = {
+    mEquipe: 'هو، شريكه، اليمين، اليسار', mSens: 'ورقة لكل لاعب، عكس عقارب الساعة',
+    hist: 'سجل اللعبة', histEmpty: 'لا شيء بعد.', newestFirst: 'الأحدث في الأعلى',
+    'log.handStart': 'الجولة {hand}: {name} يوزع', 'log.dealt': '{name} يوزع {per} أوراق ({method})', 'log.put': '{name} يضع {card}',
+    'log.take': '{name} يلعب {card} ويأخذ {cards}', 'log.takeNone': '{name} يلعب {card}', stolenPart: '، ويستعيد {cards} من {victim}', nothing: 'لا شيء',
     roundEnd: 'نهاية الدورة: 3 ثوانٍ لكشف روندا مخفية…',
     'log.reveal': 'الإعلانات: {list}', comboOf: '{type} بـ {v}', andSep: ' و',
     'log.penalty': '{name} (الموزع) يأخذ الأخير بـ 1: -{pts}', 'log.foundLater': 'كشف {name} {type} مخفية لدى {target}: النقاط في نهاية الدورة',

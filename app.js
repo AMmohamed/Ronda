@@ -426,6 +426,15 @@
       case 'win': return T('log.win', { team: v.teamNames[p.team], pts: p.pts });
       case 'cards': return T('log.cards', { team: v.teamNames[p.team], cards: p.cards, pts: p.pts });
       case 'reveal': return T('log.reveal', { list: (p.list || []).map(a => nm(a.seat) + ' : ' + T('comboOf', { type: combo(a.type), v: a.values.join(T('andSep')) })).join(' · ') });
+      case 'handStart': return T('log.handStart', { hand: p.hand, name: nm(p.seat) });
+      case 'dealt': return T('log.dealt', { name: nm(p.seat), per: p.per, method: T(p.method === 'equipe' ? 'mEquipe' : 'mSens') });
+      case 'put': return T('log.put', { name: nm(p.seat), card: cardLabel(p.card) });
+      case 'take': {
+        const cap = (p.cap || []).map(cardLabel).join(', ');
+        let t = cap ? T('log.take', { name: nm(p.seat), card: cardLabel(p.card), cards: cap }) : T('log.takeNone', { name: nm(p.seat), card: cardLabel(p.card) });
+        if (p.stolen && p.stolen.length) t += T('stolenPart', { cards: p.stolen.map(cardLabel).join(', '), victim: nm(p.victim) });
+        return t;
+      }
       case 'penalty': return T('log.penalty', { name: nm(p.seat), pts: p.pts });
       case 'foundLater': return T('log.foundLater', { name: nm(p.seat), type: combo(p.type), target: nm(p.target) });
       case 'falseLater': return T('log.falseLater', { name: nm(p.seat), by: nm(p.by) });
@@ -433,6 +442,25 @@
       default: return T('log.' + e.key, { name: nm(p.seat), n: p.n });
     }
   }
+  function cardLabel(id) { const [v, su] = String(id).split('-'); return v + ' ' + (SUIT_ICON[su] || ''); }
+  // ---------- historique ----------
+  // Chaque appareil garde tous les événements reçus depuis son arrivée à la table.
+  function recordHistory(v) {
+    if (!v || !v.log) return;
+    if (app.histGame !== v.gameId) { app.histGame = v.gameId; app.history = []; app.histLast = 0; }
+    for (const e of v.log) if (e.id > app.histLast) { app.history.push(e); app.histLast = e.id; }
+    if ($('histOverlay').style.display === 'flex') renderHistory();
+  }
+  function renderHistory() {
+    const v = app.view; if (!v) return;
+    const rows = (app.history || []).filter(e => e.key !== 'shows').map(e => {
+      const txt = logText(e, v);
+      return e.key === 'handStart' ? `<div class="hh">${esc(txt)}</div>` : `<div class="k-${e.kind}">${esc(txt)}</div>`;
+    }).reverse();
+    $('histBox').innerHTML = `<h3 style="margin:4px 0">${esc(T('hist'))}</h3><div class="hint">${esc(T('newestFirst'))}</div><div class="hlist">${rows.join('') || esc(T('histEmpty'))}</div><button id="btnHistClose" style="margin-top:10px;width:100%">${esc(T('close'))}</button>`;
+    $('btnHistClose').onclick = () => { $('histOverlay').style.display = 'none'; };
+  }
+  $('btnHist').onclick = () => { renderHistory(); $('histOverlay').style.display = 'flex'; };
   function renderLangs() {
     $('langSeg').innerHTML = I18N.LANGS.map(l => `<button data-lang="${l}" class="${l === I18N.lang ? 'sel' : ''}">${esc(I18N.name(l))}</button>`).join('');
   }
@@ -447,6 +475,7 @@
   function receive(msg) {
     app.lobby = msg.lobby; app.mySeat = msg.seat; app.view = msg.view;
     localize();
+    recordHistory(app.view);
     if (msg.lobby && msg.lobby.started && msg.view) { show('game'); renderGame(); }
     else if (app.role !== 'solo') { show('lobby'); renderLobby(); }
   }
