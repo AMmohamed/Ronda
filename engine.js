@@ -189,7 +189,7 @@
       firstPlayed: st.hands.map(() => false),
       played: st.hands.map(() => []),
       claimed: st.hands.map(() => false),
-      resolved: false,
+      resolved: false, settled: false, pending: [],
     };
   }
   function canDeclare(st, seat) {
@@ -201,11 +201,21 @@
     st.round.declared[seat] = true;
     log(st, 'announce', 'declare', { seat, type: st.round.combos[seat].type });
   }
-  // Quand chacun a joué sa première carte, on compare les annonces :
-  // la plus forte gagne tous les points annoncés (égalité entre équipes : personne).
+  // Les points de Ronda et de Tringa ne sont donnés qu'à la fin de la distribution
+  // (Med, 2026-12-22), quand toutes ses cartes ont été jouées. On compare alors les
+  // annonces : la plus forte gagne tous les points annoncés (égalité : personne),
+  // puis on ajoute les points des dénonciations faites pendant le tour.
+  function settleRound(st) {
+    const r = st.round;
+    if (!r || r.settled) return;
+    r.settled = true;
+    resolveAnnounces(st);
+    for (const p of r.pending) { if (st.phase === 'gameOver') break; addPoints(st, p.seat, p.pts, p.why, p.wp); }
+    r.pending = [];
+  }
   function resolveAnnounces(st) {
     const r = st.round;
-    if (!r || r.resolved || !r.firstPlayed.every(Boolean)) return;
+    if (!r || r.resolved) return;
     r.resolved = true;
     const anns = r.combos.map((c, seat) => (c && r.declared[seat] ? Object.assign({ seat }, c) : null)).filter(Boolean);
     if (!anns.length) return;
@@ -230,11 +240,17 @@
     if (revealed(st, target)) {
       r.claimed[target] = true;
       const c = r.combos[target];
-      addPoints(st, by, c.pts, 'found', { type: c.type, target });
+      roundPoints(st, by, c.pts, 'found', { type: c.type, target });
       return true;
     }
-    addPoints(st, target, 1, 'falseClaim', { by });
+    roundPoints(st, target, 1, 'falseClaim', { by });
     return false;
+  }
+  // Points d'une dénonciation : gardés jusqu'à la fin du tour (donnés tout de suite si le tour est fini).
+  function roundPoints(st, seat, pts, why, wp) {
+    const r = st.round;
+    if (r && !r.settled) { r.pending.push({ seat, pts, why, wp }); log(st, 'announce', why === 'found' ? 'foundLater' : 'falseLater', { seat, by: wp.by, target: wp.target, type: wp.type }); }
+    else addPoints(st, seat, pts, why, wp);
   }
   // IA : remarque une combinaison cachée de l'adversaire 7 fois sur 10.
   function aiClaims(st, isAI, rnd) {
@@ -322,10 +338,11 @@
     st.lastPlay = { seat, v: card.v, chain: ev.bonte ? ev.chain : 0, taken: ev.takes ? [card, ...ev.captured, ...ev.stolen] : [] };
     if (ev.bonte) addPoints(st, seat, ev.bonte, ev.bonte === 10 ? 'bonte3' : ev.bonte === 5 ? 'bonte2' : 'bonte');
     if (ev.missa) addPoints(st, seat, 1, 'missa');
-    if (st.phase !== 'gameOver') resolveAnnounces(st);
     if (st.phase === 'gameOver') return ev;
     st.turn = (seat + 1) % st.n;
     if (st.hands.every(h => h.length === 0)) {
+      settleRound(st);
+      if (st.phase === 'gameOver') return ev;
       if (st.deck.length) dealRound(st); else endHand(st);
     }
     return ev;
@@ -348,7 +365,12 @@
       pts: st.lastCapturer !== st.dealer && st.teamOf[st.lastCapturer] === st.teamOf[st.dealer] ? 0 : lastTakeBonus(st.lastCaptureValue), rest: st.table.length,
       dealerTeam: st.teamOf[st.lastCapturer] === st.teamOf[st.dealer],
     } : null;
-    st.handSummary = { teams: [], last };
+    // Le distributeur joue toujours la dernière carte de la donne : si c'est un 1,
+    // son équipe perd 5 points (Med, 2026-12-22), sans descendre sous 0.
+    const lm = st.lastMove, dt = st.teamOf[st.dealer];
+    const penalty = lm && lm.seat === st.dealer && lm.card.v === 1 ? { seat: st.dealer, team: dt, pts: Math.min(5, st.scores[dt]) } : null;
+    st.handSummary = { teams: [], last, penalty };
+    if (penalty && penalty.pts) { st.scores[dt] -= penalty.pts; log(st, 'points', 'penalty', { seat: st.dealer, pts: penalty.pts }); }
     if (st.table.length) {
       st.piles[st.teamOf[taker]].push(...st.table);
       log(st, 'info', 'rest', { seat: taker });
@@ -420,6 +442,6 @@
     return best.id;
   }
 
-  const api = { VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, riffle, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
+  const api = { settleRound, VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, riffle, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

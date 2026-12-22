@@ -416,6 +416,9 @@
       }
       case 'win': return T('log.win', { team: v.teamNames[p.team], pts: p.pts });
       case 'cards': return T('log.cards', { team: v.teamNames[p.team], cards: p.cards, pts: p.pts });
+      case 'penalty': return T('log.penalty', { name: nm(p.seat), pts: p.pts });
+      case 'foundLater': return T('log.foundLater', { name: nm(p.seat), type: combo(p.type), target: nm(p.target) });
+      case 'falseLater': return T('log.falseLater', { name: nm(p.seat), by: nm(p.by) });
       case 'declare': case 'shows': return T('log.' + e.key, { name: nm(p.seat), type: combo(p.type), v: p.v });
       default: return T('log.' + e.key, { name: nm(p.seat), n: p.n });
     }
@@ -651,6 +654,7 @@
         h += `<div class="rv-pts ${L.pts ? 'pop' : ''}">${esc(L.pts ? T('ptsFor', { n: L.pts, who: good ? T('usLow') : T('themLow') }) : L.partner ? T('noBonusPartner') : T('noBonusOne'))}</div>`;
       }
     }
+    if (step >= 2 && S.penalty && S.penalty.pts) h += `<p class="rv-line" style="color:#ffb0a0;font-weight:700">${esc(T('penaltyEnd', { name: v.names[S.penalty.seat], pts: S.penalty.pts, who: S.penalty.team === myTeam ? T('usLow') : T('themLow') }))}</p>`;
     if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: t.cards })}${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');
     if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">${esc(T('nextHand'))}</p>`;
     $('overlayBox').innerHTML = h;
