@@ -5,6 +5,7 @@
   const D = {};
 
   D.fr = {
+    thinks: '{name} réfléchit…', doesDmss: '{name} fait dmss ({n})…',
     lastCard: 'Dernière carte ({name}) :', rulesBtn: 'Règles du jeu', close: 'Fermer',
     langName: 'Français',
     sub: "La Ronda marocaine, entre amis, d'appareil à appareil.",
@@ -73,6 +74,7 @@
   };
 
   D.en = {
+    thinks: '{name} is thinking…', doesDmss: '{name} is doing dmss ({n})…',
     lastCard: 'Last card ({name}):', rulesBtn: 'Game rules', close: 'Close',
     langName: 'English',
     sub: 'Moroccan Ronda with friends, device to device.',
@@ -140,6 +142,7 @@
   };
 
   D.dar = {
+    thinks: '{name} كيفكر…', doesDmss: '{name} كيدير دمس ({n})…',
     lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قوانين اللعبة', close: 'سد',
     langName: 'الدارجة',
     sub: 'الروندا المغربية، مع صحابك، من تيليفون لتيليفون.',
@@ -207,6 +210,7 @@
   };
 
   D.ar = {
+    thinks: '{name} يفكر…', doesDmss: '{name} يقوم بالدمس ({n})…',
     lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قواعد اللعبة', close: 'إغلاق',
     langName: 'العربية',
     sub: 'الروندا المغربية مع الأصدقاء، من جهاز إلى جهاز.',

@@ -11,7 +11,7 @@
   const FAST = new URLSearchParams(location.search).has('fast'); // tests automatiques
   const AI_DELAY = FAST ? 20 : 900,
   // Temps de réflexion de l'IA : entre 1,6 et 3,4 s, au hasard, comme un vrai joueur.
-  aiThink = () => FAST ? 20 : 1600 + Math.random() * 1800, NEXT_HAND_DELAY = FAST ? 150 : 12000;
+  aiThink = () => FAST ? 20 : 2400 + Math.random() * 2600 + (Math.random() < 0.25 ? 1500 : 0), NEXT_HAND_DELAY = FAST ? 150 : 12000;
   const FLY = FAST ? 10 : 450, FLY0 = FLY, CAP_SHOW = FAST ? 10 : 1400, CAP_SHOW0 = CAP_SHOW, CAP_TAKE = FAST ? 10 : 600; // prise : carte posée visible 1,1 s, puis ramassage
   const DEAL_STEP = FAST ? 5 : 260; // une carte toutes les 260 ms pendant la distribution
   // Serveur de mise en relation : PeerJS public par défaut. Pour utiliser le sien,
@@ -99,8 +99,13 @@
   function setMuted(m) { muted = m; localStorage.setItem('ronda.muted', m ? '1' : '0'); $('btnSound').textContent = m ? '🔇' : '🔊'; }
   const toastQueue = [];
   let toastBusy = false;
-  function queueToast(text, points) {
-    toastQueue.push({ text, points });
+  // Le dmss s'affiche tout de suite (il remplace un dmss précédent encore affiché).
+  function queueToast(text, points, now) {
+    if (now) {
+      for (let i = toastQueue.length - 1; i >= 0; i--) if (toastQueue[i].now) toastQueue.splice(i, 1);
+      if (toastBusy && app.toastNow) { toastQueue.unshift({ text, points, now }); clearTimeout(toastTimer); nextToast(); return; }
+    }
+    toastQueue.push({ text, points, now });
     while (toastQueue.length > 3) toastQueue.shift();
     if (!toastBusy) nextToast();
   }
@@ -109,6 +114,7 @@
     if (!toastQueue.length) { toastBusy = false; t.style.display = 'none'; return; }
     toastBusy = true;
     const item = toastQueue.shift();
+    app.toastNow = !!item.now;
     t.textContent = item.text; t.style.display = 'block';
     if (item.points) sfx('points');
     clearTimeout(toastTimer);
@@ -193,7 +199,8 @@
       app.capEnd = Date.now() + FLY + (g.lastMove.captured.length || g.lastMove.bonte ? CAP_SHOW + CAP_TAKE : 0) + (FAST ? 0 : 500);
     }
     if (app.aiTimer) return;
-    const wait = Math.max(aiThink(), (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700), (app.capEnd || 0) - Date.now());
+    // L'IA commence à « réfléchir » une fois la distribution ou la prise précédente terminée.
+    const wait = Math.max(0, (app.animEnd || 0) - Date.now() + (FAST ? 0 : 700), (app.capEnd || 0) - Date.now()) + aiThink();
     if (g.phase === 'playing' && !isHumanTurn(g.turn)) {
       app.aiTimer = setTimeout(() => {
         app.aiTimer = null;
@@ -204,12 +211,19 @@
         broadcast();
       }, wait);
     } else if (g.phase === 'dealing' && !isHumanTurn(g.dealer)) {
+      // L'IA distributrice fait ses dmss un par un (5 à 7), chacun annoncé
+      // aussitôt, puis distribue.
+      const key = g.handNo + ':' + g.dealNo;
+      if (app.aiDealKey !== key) { app.aiDealKey = key; app.aiDmssTarget = 5 + Math.floor(Math.random() * 3); }
+      const first = !g.dmssCount;
+      const delay = Math.max(FAST ? 30 : first ? 1500 + Math.random() * 1000 : 650 + Math.random() * 450, (app.capEnd || 0) - Date.now() + (FAST ? 0 : 400));
       app.aiTimer = setTimeout(() => {
         app.aiTimer = null;
         if (g !== app.game || g.phase !== 'dealing' || isHumanTurn(g.dealer)) return broadcast();
-        R.aiDeal(g);
+        if ((g.dmssCount || 0) < app.aiDmssTarget) R.dmss(g, g.dealer);
+        else R.deal(g, g.dealer, Math.random() < 0.5 ? 'equipe' : 'sens');
         broadcast();
-      }, FAST ? 30 : 2000 + Math.random() * 1500);
+      }, (g.dmssCount || 0) >= app.aiDmssTarget && !FAST ? 900 + Math.random() * 600 : delay);
     } else if (g.phase === 'handEnd' && !app.handTimer) {
       app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
     }
@@ -515,7 +529,7 @@
       const who = s.human ? (s.connected ? '' : T('aiReplacing')) : '';
       const rel = r === 0 ? (me === null ? '' : T('you')) : r === 2 ? T('partner') : T('opponent');
       const backs = r === 0 && me !== null ? '' : `<div class="backs">${'<div class="back"></div>'.repeat(Math.min(v.handCounts[i], dealtSoFar(i)))}</div>`;
-      el.className = 'seatbox ' + POS[r] + (v.teamOf[i] === myTeam ? ' teamA' : ' teamB') + (v.turn === i && v.phase === 'playing' ? ' turn' : '') + (v.dealer === i && v.phase === 'dealing' ? ' turn' : '');
+      el.className = 'seatbox ' + POS[r] + (v.teamOf[i] === myTeam ? ' teamA' : ' teamB') + (v.turn === i && v.phase === 'playing' ? ' turn' + (isAiSeat(i) && !(app.cap && app.cap.capture) && !app.anim ? ' thinking' : '') : '') + (v.dealer === i && v.phase === 'dealing' ? ' turn' : '');
       const canAccuse = me !== null && v.teamOf[i] !== v.teamOf[me] && v.phase !== 'gameOver';
       el.innerHTML = `<div class="nm">${esc(v.names[i])}${v.dealer === i ? ' <span class="dealer" title="' + esc(T('dealer')) + '">D</span>' : ''}</div><div class="meta">${esc([rel, who].filter(Boolean).join(' · '))}</div>${v.declared && v.declared[i] ? '<div class="annonce">' + esc(T('declared')) + '</div>' : ''}${backs}${canAccuse ? `<button class="accuse" data-seat="${i}">${esc(T('hiddenQ'))}</button>` : ''}`;
     }
@@ -576,8 +590,8 @@
     // statut
     let status = '';
     if (app.anim) status = T('dealing', { name: v.names[v.lastDeal.dealer] });
-    else if (v.phase === 'playing') status = myTurn ? T('yourTurn') : T('plays', { name: v.names[v.turn] });
-    else if (v.phase === 'dealing') status = iDeal ? T('yourDeal') : T('dealing', { name: v.names[v.dealer] });
+    else if (v.phase === 'playing') status = myTurn ? T('yourTurn') : T(isAiSeat(v.turn) && !(app.cap && app.cap.capture) ? 'thinks' : 'plays', { name: v.names[v.turn] });
+    else if (v.phase === 'dealing') status = iDeal ? T('yourDeal') : T(v.dmssCount ? 'doesDmss' : 'dealing', { name: v.names[v.dealer], n: v.dmssCount });
     else if (v.phase === 'handEnd') status = T('handEnd');
     else if (v.phase === 'gameOver') status = T('wins', { team: v.teamNames[v.winner] });
     $('status').textContent = status;
@@ -585,11 +599,12 @@
     if (app.anim) { renderOverlay(v); return; }
     // Nouveaux événements (sauf les coups, déjà visibles sur la table) : un message à la fois en haut.
     // En fin de donne, c'est l'écran de fin qui raconte : pas de message en haut.
-    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play' && e.kind !== 'quiet').forEach(e => queueToast(logText(e, v), e.kind === 'points'));
+    if (v.phase !== 'handEnd') v.log.filter(e => e.id > app.lastLogId && e.kind !== 'play' && e.kind !== 'quiet').forEach(e => queueToast(logText(e, v), e.kind === 'points', e.kind === 'deal'));
     if (v.log.length) app.lastLogId = Math.max(app.lastLogId, v.log[v.log.length - 1].id);
     renderOverlay(v);
   }
 
+  function isAiSeat(i) { const s = app.lobby && app.lobby.seats[i]; return !!s && (!s.human || !s.connected); }
   // Dernière carte jouée, toujours visible (même quand elle a ramassé) : c'est
   // elle qu'on peut prendre en Bonte.
   function lastPlayHtml(v, cap) {
