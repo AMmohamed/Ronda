@@ -213,6 +213,15 @@
     for (const p of r.pending) { if (st.phase === 'gameOver') break; addPoints(st, p.seat, p.pts, p.why, p.wp); }
     r.pending = [];
   }
+  // Fin officielle du tour (Med, 2026-12-22) : points d'annonce et de dénonciation, puis
+  // distribution suivante ou fin de donne.
+  function finishRound(st) {
+    if (st.phase !== 'roundEnd') return;
+    st.phase = 'playing';
+    settleRound(st);
+    if (st.phase === 'gameOver') return;
+    if (st.deck.length) dealRound(st); else endHand(st);
+  }
   function resolveAnnounces(st) {
     const r = st.round;
     if (!r || r.resolved) return;
@@ -237,7 +246,7 @@
   }
   function claim(st, by, target) {
     const r = st.round;
-    if (!r || st.phase === 'gameOver' || st.teamOf[by] === st.teamOf[target]) throw new Error('Dénonciation impossible');
+    if (!r || r.settled || (st.phase !== 'playing' && st.phase !== 'roundEnd') || st.teamOf[by] === st.teamOf[target]) throw new Error('Dénonciation impossible');
     if (revealed(st, target)) {
       r.claimed[target] = true;
       const c = r.combos[target];
@@ -256,7 +265,7 @@
   // IA : remarque une combinaison cachée de l'adversaire 7 fois sur 10.
   function aiClaims(st, isAI, rnd) {
     rnd = rnd || Math.random;
-    const r = st.round; if (!r) return [];
+    const r = st.round; if (!r || r.settled || (st.phase !== 'playing' && st.phase !== 'roundEnd')) return [];
     r.aiSeen = r.aiSeen || st.hands.map(() => false);
     const out = [];
     for (let t = 0; t < st.n; t++) {
@@ -341,11 +350,9 @@
     if (ev.missa) addPoints(st, seat, 1, 'missa');
     if (st.phase === 'gameOver') return ev;
     st.turn = (seat + 1) % st.n;
-    if (st.hands.every(h => h.length === 0)) {
-      settleRound(st);
-      if (st.phase === 'gameOver') return ev;
-      if (st.deck.length) dealRound(st); else endHand(st);
-    }
+    // Toutes les cartes du tour sont jouées : le tour reste ouvert quelques secondes
+    // (3 s, gérées par l'appli) pour les dernières dénonciations, puis finishRound le clôt.
+    if (st.hands.every(h => h.length === 0)) st.phase = 'roundEnd';
     return ev;
   }
 
@@ -443,6 +450,6 @@
     return best.id;
   }
 
-  const api = { settleRound, VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, riffle, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
+  const api = { settleRound, finishRound, VALUES, SUITS, DEAL_METHODS, createGame, play, nextHand, viewFor, aiChoose, evaluate, label, teamName, deal, dmss, aiDeal, riffle, lastTakeBonus, declare, canDeclare, claim, aiClaims, aiMaybeDeclare, revealed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ronda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

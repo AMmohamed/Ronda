@@ -41,6 +41,7 @@
     return opts;
   }
   const CONNECT_TIMEOUT = 20000;
+  const ROUND_GRACE = 3000; // délai de dénonciation après chaque tour (Med, 2026-12-22)
 
   const app = {
     role: null, name: '', code: '', seatsN: 4,
@@ -224,6 +225,14 @@
         else R.deal(g, g.dealer, Math.random() < 0.5 ? 'equipe' : 'sens');
         broadcast();
       }, (g.dmssCount || 0) >= app.aiDmssTarget && !FAST ? 900 + Math.random() * 600 : delay);
+    } else if (g.phase === 'roundEnd') {
+      // Fin du tour : encore 3 s pour dénoncer une Ronda cachée, comptées après
+      // l'animation de la dernière carte. Ensuite le tour est officiellement fini.
+      app.aiTimer = setTimeout(() => {
+        app.aiTimer = null;
+        if (g === app.game && g.phase === 'roundEnd') R.finishRound(g);
+        broadcast();
+      }, Math.max(0, (app.capEnd || 0) - Date.now()) + (FAST ? 30 : ROUND_GRACE));
     } else if (g.phase === 'handEnd' && !app.handTimer) {
       app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
     }
@@ -550,7 +559,7 @@
       if (!firstSight && !app.anim) {
         const capture = !!(lm.capturedCards && (lm.captured.length || lm.bonte));
         // La toute dernière carte de la donne se joue au ralenti, pour le suspens.
-        const fin = v.phase === 'handEnd' || v.phase === 'gameOver', k = fin && !FAST ? 2 : 1;
+        const fin = v.phase === 'handEnd' || v.phase === 'gameOver' || (v.phase === 'roundEnd' && v.deckCount === 0), k = fin && !FAST ? 2 : 1;
         const FLY = FLY0 * k, CAP_SHOW = CAP_SHOW0 * k;
         const c = app.cap = { seq: lm.seq, stage: 0, capture, fin };
         const done = () => { if (app.cap === c) { app.cap = null; renderGame(); } };
@@ -596,6 +605,7 @@
     if (app.anim) status = T('dealing', { name: v.names[v.lastDeal.dealer] });
     else if (v.phase === 'playing') status = myTurn ? T('yourTurn') : T(isAiSeat(v.turn) && !(app.cap && app.cap.capture) ? 'thinks' : 'plays', { name: v.names[v.turn] });
     else if (v.phase === 'dealing') status = iDeal ? T('yourDeal') : T(v.dmssCount ? 'doesDmss' : 'dealing', { name: v.names[v.dealer], n: v.dmssCount });
+    else if (v.phase === 'roundEnd') status = T('roundEnd');
     else if (v.phase === 'handEnd') status = T('handEnd');
     else if (v.phase === 'gameOver') status = T('wins', { team: v.teamNames[v.winner] });
     $('status').textContent = status;
@@ -618,7 +628,7 @@
   }
   // Dernier tour : bannière de suspens (qui fera la dernière prise ?).
   function renderFinale(v, cap) {
-    const f = $('finale'), lastRound = v.phase === 'playing' && v.deckCount === 0 && v.dealNo > 1 && !app.anim;
+    const f = $('finale'), lastRound = (v.phase === 'playing' || v.phase === 'roundEnd') && v.deckCount === 0 && v.dealNo > 1 && !app.anim;
     const left = v.handCounts.reduce((a, b) => a + b, 0);
     $('table').classList.toggle('finale-on', lastRound || !!(cap && cap.fin));
     if (!lastRound) { f.style.display = 'none'; return; }
