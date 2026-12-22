@@ -156,7 +156,9 @@
 
   function aiDeal(st, rnd) {
     rnd = rnd || Math.random;
-    const k = rnd() < 0.3 ? 0 : 1 + Math.floor(rnd() * 7);
+    // L'IA distributrice mélange toujours bien le paquet (5 à 7 dmss) : elle ne
+    // profite jamais de l'ordre de la ramasse précédente (demandé par Med).
+    const k = 5 + Math.floor(rnd() * 3);
     for (let i = 0; i < k; i++) dmss(st, st.dealer);
     deal(st, st.dealer, rnd() < 0.5 ? 'equipe' : 'sens');
   }
@@ -382,7 +384,7 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
+      lastMove: st.lastMove || null, lastPlaySeat: st.lastPlay ? st.lastPlay.seat : null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
       declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),

@@ -553,7 +553,7 @@
       }
       mark[lm.card.id] = cap.stage === 0 ? 'incoming' : cap.stage === 1 ? 'fresh played' : 'taken';
     } else if (lm && !lm.captured.length && !lm.bonte) mark[lm.card.id] = 'fresh';
-    $('table').innerHTML = `<div class="deck">${T('deck', { n: v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0), h: v.handNo })}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">' + T('emptyTable') + '</span>'}</div><div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0) + (cap && cap.capture && lm.victimTeam === t ? lm.stolen.length : 0) })}</span>`).join('')}</div>`;
+    $('table').innerHTML = `<div class="deck">${T('deck', { n: v.deckCount + (app.anim ? app.anim.total - app.anim.k : 0), h: v.handNo })}</div><div class="felt">${tableCards.map(c => cardHtml(c, mark[c.id] || '')).join('') || '<span class="empty">' + T('emptyTable') + '</span>'}</div>${lastPlayHtml(v, cap)}<div class="piles">${v.teamNames.map((n, t) => `<span>${t === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: v.pileCounts[t] - (cap && cap.capture && v.teamOf[lm.seat] === t ? lm.capturedCards.length + 1 : 0) + (cap && cap.capture && lm.victimTeam === t ? lm.stolen.length : 0) })}</span>`).join('')}</div>`;
     if (app.flyPending && cap && cap.stage === 0) { flyPlayed(app.flyPending, cap.fin ? FLY * 2 : FLY); app.flyPending = null; }
     renderFinale(v, cap);
     // moi
@@ -590,6 +590,13 @@
     renderOverlay(v);
   }
 
+  // Dernière carte jouée, toujours visible (même quand elle a ramassé) : c'est
+  // elle qu'on peut prendre en Bonte.
+  function lastPlayHtml(v, cap) {
+    const lm = v.lastMove;
+    if (!lm || v.phase !== 'playing' || v.lastPlaySeat !== lm.seat || cap || app.anim) return '';
+    return `<div class="lastplay">${esc(T('lastCard', { name: v.names[lm.seat] }))} <b class="${lm.card.s}">${lm.card.v} ${SUIT_ICON[lm.card.s]}</b></div>`;
+  }
   // Dernier tour : bannière de suspens (qui fera la dernière prise ?).
   function renderFinale(v, cap) {
     const f = $('finale'), lastRound = v.phase === 'playing' && v.deckCount === 0 && v.dealNo > 1 && !app.anim;
@@ -679,6 +686,13 @@
   });
   $('btnDealEquipe').onclick = () => dealAction('deal', 'equipe');
   $('btnDealSens').onclick = () => dealAction('deal', 'sens');
+  $('btnRules').onclick = () => {
+    const o = $('overlay');
+    $('overlayBox').className = 'panel rules';
+    $('overlayBox').innerHTML = `<h3>${esc(T('rulesBtn'))}</h3>` + I18N.rules().map(([t, x]) => `<h4>${esc(t)}</h4><p>${esc(x)}</p>`).join('') + `<button id="btnRulesClose" style="margin-top:10px;width:100%">${esc(T('close'))}</button>`;
+    o.style.display = 'flex';
+    $('btnRulesClose').onclick = () => { o.style.display = 'none'; $('overlayBox').className = 'panel'; };
+  };
   $('btnCreate').onclick = () => createTable(false);
   $('btnSolo').onclick = () => createTable(true);
   $('btnJoin').onclick = () => joinTable($('joinCode').value);

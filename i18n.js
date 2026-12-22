@@ -5,6 +5,7 @@
   const D = {};
 
   D.fr = {
+    lastCard: 'Dernière carte ({name}) :', rulesBtn: 'Règles du jeu', close: 'Fermer',
     langName: 'Français',
     sub: "La Ronda marocaine, entre amis, d'appareil à appareil.",
     yourName: 'Ton prénom', namePh: 'Ex. Med',
@@ -72,6 +73,7 @@
   };
 
   D.en = {
+    lastCard: 'Last card ({name}):', rulesBtn: 'Game rules', close: 'Close',
     langName: 'English',
     sub: 'Moroccan Ronda with friends, device to device.',
     yourName: 'Your name', namePh: 'e.g. Med',
@@ -138,6 +140,7 @@
   };
 
   D.dar = {
+    lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قوانين اللعبة', close: 'سد',
     langName: 'الدارجة',
     sub: 'الروندا المغربية، مع صحابك، من تيليفون لتيليفون.',
     yourName: 'سميتك', namePh: 'مثلا: محمد',
@@ -204,6 +207,7 @@
   };
 
   D.ar = {
+    lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قواعد اللعبة', close: 'إغلاق',
     langName: 'العربية',
     sub: 'الروندا المغربية مع الأصدقاء، من جهاز إلى جهاز.',
     yourName: 'اسمك', namePh: 'مثال: محمد',
@@ -269,6 +273,55 @@
     'why.falseClaim': 'اتهام خاطئ من {by}', 'why.lastTake': 'آخر أخذ بـ {v}',
   };
 
+
+  // Règles du jeu, affichées depuis l'accueil : [titre, texte].
+  const RULES = {
+    fr: [
+      ['Le jeu', 'Jeu espagnol de 40 cartes (1 à 7, 10, 11, 12). 4 joueurs en 2 équipes : ton partenaire est en face de toi. La première équipe à 41 points gagne.'],
+      ['La distribution', "Le distributeur peut faire « dmss » (mélanger) autant de fois qu'il veut : plus il en fait, plus le paquet est mélangé. Sans dmss, les cartes gardent l'ordre de la ramasse précédente. Il distribue 4 cartes chacun, puis 3 à chaque tour, une par une. La table est vide au départ."],
+      ['Jouer et ramasser', "Chacun pose une carte à son tour, dans le sens inverse des aiguilles d'une montre. Si une carte de même valeur est sur la table, tu la ramasses avec les cartes qui suivent dans l'ordre (ex. un 5 prend le 5, puis le 6, le 7, le 10…)."],
+      ['Bonte', "Si tu rejoues tout de suite la même valeur que l'adversaire qui vient de jouer : 1 point (5 points pour la 2e de suite, 10 pour la 3e). Tu lui reprends sa carte et tout ce qu'il venait de ramasser avec."],
+      ['Missa', 'Vider complètement la table en ramassant : 1 point.'],
+      ['Annonces', "Avant ta première carte de chaque distribution, tu peux annoncer Ronda (une paire, 1 point), 2 Rondas (2 points) ou Tringa (trois cartes pareilles, 5 points). L'annonce la plus forte prend tous les points annoncés. Une combinaison non annoncée peut être dénoncée avec « Ronda cachée ? » : les points vont à l'équipe qui dénonce. Fausse dénonciation : 1 point pour l'autre équipe."],
+      ['Fin de donne', "Le dernier joueur qui a ramassé prend les cartes restantes. Bonus selon la carte de sa dernière prise : un 1 = rien, un 12 = +10, une autre carte = +5. Si c'est le coéquipier du distributeur qui finit : aucun bonus."],
+      ['Les cartes', "L'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe."],
+      ['Le Rchoom', 'Les points sont comptés en Rchoom : un bâton vaut 5 points, une pierre 1 point.'],
+    ],
+    en: [
+      ['The game', 'Spanish 40-card deck (1 to 7, 10, 11, 12). 4 players in 2 teams: your partner sits opposite you. The first team to 41 points wins.'],
+      ['Dealing', 'The dealer can do "dmss" (shuffle) as many times as they like: the more, the better shuffled. Without dmss, the cards keep the order of the previous hand\'s captures. They deal 4 cards each, then 3 each round, one at a time. The table starts empty.'],
+      ['Playing and taking', 'Each player lays a card in turn, counter-clockwise. If a card of the same value is on the table, you take it along with the cards that follow in order (e.g. a 5 takes the 5, then the 6, 7, 10…).'],
+      ['Bonte', 'If you immediately replay the same value as the opponent who just played: 1 point (5 for the 2nd in a row, 10 for the 3rd). You take back their card and everything they had just taken with it.'],
+      ['Missa', 'Clearing the whole table with a take: 1 point.'],
+      ['Declarations', 'Before your first card of each deal, you can declare Ronda (a pair, 1 point), 2 Rondas (2 points) or Tringa (three of a kind, 5 points). The strongest declaration takes all declared points. An undeclared combination can be called out with "Hidden Ronda?": the points go to the team that calls it. Wrong call: 1 point for the other team.'],
+      ['End of the hand', "The last player who took collects the remaining cards. Bonus by the card of that last take: a 1 = nothing, a 12 = +10, any other card = +5. If the dealer's partner finishes: no bonus."],
+      ['Cards', 'The team that took more cards scores the difference with the other team.'],
+      ['Rchoom', 'Points are counted in Rchoom: a stick is 5 points, a stone 1 point.'],
+    ],
+    dar: [
+      ['اللعبة', 'كارطة إسبانية د 40 ورقة (من 1 حتى 7، و10، 11، 12). 4 د اللاعبين فجوج فرقان: الشريك ديالك قدامك. الفرقة اللي وصلات اللول لـ 41 نقطة هي اللي ربحات.'],
+      ['التفرقة', 'اللي كيفرق يقدر يدير « دمس » (يخلط) شحال ما بغا: كلما زاد، كلما تخلطات الكارطة مزيان. بلا دمس، الورق كيبقى بالترتيب ديال الكلة اللي فاتت. كيفرق 4 ورقات لكل واحد، من بعد 3 فكل دورة، وحدة بوحدة. الطابلة كتبدا خاوية.'],
+      ['اللعب والكلة', 'كل واحد كيحط ورقة فدورو، عكس عقارب الساعة. إلا كانت فالطابلة ورقة بحال ديالك، كتاكلها مع الورق اللي جاي من بعدها بالترتيب (مثلا 5 كياكل 5، من بعد 6، 7، 10…).'],
+      ['بونت', 'إلا عاودتي نيشان نفس الورقة اللي لعب الخصم قبلك: نقطة (5 نقط للتانية متابعة، 10 للتالتة). كتاخد ليه الورقة ديالو وكلشي اللي كلا بيها.'],
+      ['ميسة', 'إلا خويتي الطابلة كاملة بالكلة: نقطة.'],
+      ['الإعلانات', 'قبل ما تلعب أول ورقة فكل تفرقة، تقدر تعلن روندا (جوج بحال بحال، نقطة)، جوج روندات (2 نقط) ولا ترينگا (تلاتة بحال بحال، 5 نقط). الإعلان الكبير كياخد كاع النقط. إلا شي واحد ماعلنش، تقدر تكشفو بـ « روندا مخبية؟ »: النقط كيمشيو للفرقة اللي كشفات. إلا غلطتي: نقطة للفرقة الأخرى.'],
+      ['سالات الجولة', 'آخر واحد كلا كياخد الورق اللي بقا فالطابلة. البونوس على حساب الورقة ديال آخر كلة: 1 = والو، 12 = +10، ورقة أخرى = +5. إلا سالا شريك اللي كيفرق: حتى بونوس.'],
+      ['الورق', 'الفرقة اللي كلات كتر د الورق كتاخد الفرق بيناتها وبين الفرقة الأخرى.'],
+      ['الرشوم', 'النقط كتحسب بالرشوم: العود = 5 نقط، الحجرة = نقطة.'],
+    ],
+    ar: [
+      ['اللعبة', 'رزمة إسبانية من 40 ورقة (من 1 إلى 7، و10، 11، 12). 4 لاعبين في فريقين: شريكك يجلس قبالتك. أول فريق يصل إلى 41 نقطة يفوز.'],
+      ['التوزيع', 'يمكن للموزع أن يقوم بـ « الدمس » (الخلط) كما يشاء: كلما أكثر، اختلطت الرزمة أكثر. دون دمس، تحتفظ الأوراق بترتيب الأخذ في الجولة السابقة. يوزع 4 أوراق لكل لاعب، ثم 3 في كل دورة، ورقة ورقة. تبدأ الطاولة فارغة.'],
+      ['اللعب والأخذ', 'يضع كل لاعب ورقة في دوره، عكس عقارب الساعة. إذا كانت على الطاولة ورقة من نفس القيمة، تأخذها مع الأوراق التي تليها بالترتيب (مثلًا 5 يأخذ 5، ثم 6، 7، 10…).'],
+      ['بونت', 'إذا لعبت مباشرة نفس قيمة الورقة التي لعبها الخصم قبلك: نقطة (5 نقاط للثانية على التوالي، و10 للثالثة). تستعيد منه ورقته وكل ما أخذه بها.'],
+      ['ميسة', 'إفراغ الطاولة كليًا بالأخذ: نقطة واحدة.'],
+      ['الإعلانات', 'قبل ورقتك الأولى في كل توزيع، يمكنك إعلان روندا (زوج، نقطة)، روندتين (نقطتان) أو ترينكا (ثلاث أوراق متشابهة، 5 نقاط). الإعلان الأقوى يأخذ كل النقاط المعلنة. يمكن كشف تركيبة غير معلنة بزر « روندا مخفية؟ »: تذهب النقاط إلى الفريق الذي كشفها. الاتهام الخاطئ: نقطة للفريق الآخر.'],
+      ['نهاية الجولة', 'آخر لاعب أخذ يجمع الأوراق المتبقية. المكافأة حسب ورقة آخر أخذ: 1 = لا شيء، 12 = +10، غيرهما = +5. إذا أنهى شريك الموزع: لا مكافأة.'],
+      ['الأوراق', 'الفريق الذي جمع أوراقًا أكثر يسجل الفرق مع الفريق الآخر.'],
+      ['الرشوم', 'تُحسب النقاط بالرشوم: العود = 5 نقاط، والحجر = نقطة.'],
+    ],
+  };
+
   const LANGS = ['fr', 'en', 'dar', 'ar'];
   const RTL = { ar: true, dar: true };
   function guess() {
@@ -295,5 +348,5 @@
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = T(el.dataset.i18nPh); });
   }
   function setLang(l) { if (!D[l]) return; lang = l; localStorage.setItem('ronda.lang', l); apply(); }
-  root.I18N = { T, apply, setLang, LANGS, D, get lang() { return lang; }, name: l => D[l].langName };
+  root.I18N = { T, apply, setLang, LANGS, D, get lang() { return lang; }, name: l => D[l].langName, rules: () => RULES[lang] || RULES.fr };
 })(window);
