@@ -38,7 +38,7 @@ D'une donne à l'autre, sans dmss, les cartes repartent dans l'ordre de la ramas
 En fin de donne, l'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe (ex. 24 contre 16 : 8 points).
 
 ## Bonte
-Rejouer la valeur que l'adversaire vient de jouer : 1 point (5 pour la 2e de suite, 10 pour la 3e). La Bonte interrompt sa ramasse : on lui reprend sa carte et tout ce qu'il venait de ramasser.
+Rejouer la valeur que l'adversaire vient de poser sans rien ramasser : 1 point. Pas de Bonte si sa carte a ramassé (règle de Med du 22/12). Les Bontes s'enchaînent : 5 pour la 2e de suite, 10 pour la 3e ; chacune reprend la carte d'avant et tout ce qu'elle avait pris.
 
 ## Annonces (Ronda, 2 Rondas, Tringa)
 Après chaque distribution, chacun est libre d'annoncer sa combinaison avant de jouer sa première carte : Ronda (une paire) 1 point, 2 Rondas 2 points, Tringa 5 points. Quand tout le monde a joué une carte, la plus forte annonce remporte tous les points annoncés.

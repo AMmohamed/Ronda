@@ -255,14 +255,17 @@
   }
 
 
+  const bonteOpen = lp => !!lp && (!lp.taken.length || lp.chain > 0);
   // Ce que rapporterait le coup, sans modifier l'état (sert aussi à l'IA).
   function evaluate(st, seat, card) {
     const lp = st.lastPlay;
     let bonte = 0, chain = 0;
-    // Bonte : on rejoue la valeur que l'adversaire vient de jouer. Elle interrompt
-    // sa ramasse : on lui reprend sa carte et tout ce qu'il venait de ramasser.
+    // Bonte : on rejoue la valeur que l'adversaire vient de poser. Interdite si sa
+    // carte a ramassé (Med, 2026-12-22), sauf s'il s'agissait elle-même d'une Bonte :
+    // les Bontes en chaîne (1, puis 5, puis 10) restent possibles. Dans ce cas on lui
+    // reprend sa carte et tout ce qu'il venait de ramasser avec.
     let stolen = [];
-    if (lp && lp.v === card.v && st.teamOf[lp.seat] !== st.teamOf[seat]) {
+    if (lp && lp.v === card.v && st.teamOf[lp.seat] !== st.teamOf[seat] && bonteOpen(lp)) {
       bonte = BONTE_POINTS[Math.min(lp.chain, 2)];
       chain = Math.min(lp.chain + 1, 2);
       stolen = lp.taken || [];
@@ -384,7 +387,7 @@
       handCounts: st.hands.map(h => h.length),
       hand: seat !== null && seat !== undefined && st.hands[seat] ? st.hands[seat] : null,
       pileCounts: st.piles.map(p => p.length),
-      lastMove: st.lastMove || null, lastPlaySeat: st.lastPlay ? st.lastPlay.seat : null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
+      lastMove: st.lastMove || null, lastPlaySeat: bonteOpen(st.lastPlay) ? st.lastPlay.seat : null, partnerOfDealer: (st.dealer + 2) % st.n, lastCapturer: st.lastCapturer, lastCaptureValue: st.lastCaptureValue, lastDeal: st.lastDeal || null,
       myCombo: seat !== null && seat !== undefined && st.round && canDeclare(st, seat) ? st.round.combos[seat].type : null,
       declared: st.round ? st.round.declared.slice() : [], log: st.log.slice(-12), handSummary: st.handSummary,
       teamNames: [...Array(st.nTeams)].map((_, t) => teamName(st, t)),
