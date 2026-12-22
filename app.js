@@ -155,7 +155,7 @@
   // ---------- hôte ----------
   // Prénom brut : chaque appareil ajoute lui-même « (IA) » ou « (absent) » dans sa langue.
   function seatName(i) { const s = app.seats[i]; return s.clientId ? s.name : AI_NAMES[i - 1] || 'IA'; }
-  function displayName(s) { return s.human ? s.name + (s.connected ? '' : ' (' + T('absent') + ')') : s.name + ' (' + T('ai') + ')'; }
+  function displayName(s) { return s.human ? s.name + (s.connected ? '' : ' (' + T('absent') + ')') : s.name + ' 🤖'; }
   function teamLabel(v, t) {
     const c = v.customTeamNames && v.customTeamNames[t];
     if (c) return c;
@@ -430,7 +430,7 @@
     const isHost = app.role === 'host';
     $('lobbyRole').textContent = isHost ? T('host') : app.mySeat !== null ? T('player') : T('spectator');
     const tn = t => (L.teamNames && L.teamNames[t]) || (t === 0 ? T('teamA') : T('teamB'));
-    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.human ? s.name : s.name + ' (' + T('ai') + ')')}${i === 2 ? ' <small>· ' + esc(T('teammate')) + '</small>' : ''}</span><span class="row" style="gap:6px"><span class="tag">${esc(s.host ? T('tagHost') : s.human ? (s.connected ? T('tagPlayer') : T('tagAbsent')) : T('aiIfNobody'))} · ${esc(tn(i % 2))}</span>${isHost && !L.started && i !== 0 && i !== 2 ? `<button class="ghost mate" data-seat="${i}" style="padding:4px 8px;font-size:12px">${esc(T('mateBtn'))}</button>` : ''}</span></div>`).join('');
+    $('seatList').innerHTML = L.seats.map((s, i) => `<div class="seat"><span>${esc(s.human ? s.name : s.name + ' 🤖')}${i === 2 ? ' <small>· ' + esc(T('teammate')) + '</small>' : ''}</span><span class="row" style="gap:6px"><span class="tag">${esc(s.host ? T('tagHost') : s.human ? (s.connected ? T('tagPlayer') : T('tagAbsent')) : T('aiIfNobody'))} · ${esc(tn(i % 2))}</span>${isHost && !L.started && i !== 0 && i !== 2 ? `<button class="ghost mate" data-seat="${i}" style="padding:4px 8px;font-size:12px">${esc(T('mateBtn'))}</button>` : ''}</span></div>`).join('');
     $('teamPanel').style.display = isHost && !L.started ? '' : 'none';
     if (document.activeElement !== $('teamA')) $('teamA').value = (L.teamNames && L.teamNames[0]) || '';
     if (document.activeElement !== $('teamB')) $('teamB').value = (L.teamNames && L.teamNames[1]) || '';
@@ -503,7 +503,7 @@
     }
     // scores
     // Pendant la distribution, on n'affiche pas encore les annonces ni les points qui en découlent.
-    if (!app.anim) $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score"><div class="who">${esc(n)} <small>${v.scores[t]}/${v.target}</small></div>${rchoom(v.scores[t])}</div>`).join('');
+    if (!app.anim) $('scores').innerHTML = v.teamNames.map((n, t) => `<div class="score"><div class="who"><bdi class="tn">${esc(n)}</bdi> <small>${v.scores[t]}/${v.target}</small></div>${rchoom(v.scores[t])}</div>`).join('');
     // Places autour de la table : moi en bas, puis à droite, en face, à gauche
     // (sens inverse des aiguilles d'une montre, comme l'ordre du jeu).
     const base = me === null ? 0 : me;
