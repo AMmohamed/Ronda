@@ -5,8 +5,9 @@
   const D = {};
 
   D.fr = {
-    'log.penalty': '{name} (distributeur) finit avec un 1 : -{pts}', 'log.foundLater': '{name} découvre la {type} cachée de {target} : points à la fin du tour',
-    'log.falseLater': 'Fausse dénonciation de {by} : 1 point pour {name} à la fin du tour', penaltyEnd: 'Le distributeur {name} finit avec un 1 : -{pts} pour {who}',
+    'log.reveal': 'Annonces : {list}', comboOf: '{type} de {v}', andSep: ' et ',
+    'log.penalty': '{name} (distributeur) ramasse le dernier avec un 1 : -{pts}', 'log.foundLater': '{name} découvre la {type} cachée de {target} : points à la fin du tour',
+    'log.falseLater': 'Fausse dénonciation de {by} : 1 point pour {name} à la fin du tour', penaltyEnd: 'Le distributeur {name} ramasse le dernier avec un 1 : -{pts} pour {who}',
     thinks: '{name} réfléchit…', doesDmss: '{name} fait dmss ({n})…',
     lastCard: 'Dernière carte ({name}) :', rulesBtn: 'Règles du jeu', close: 'Fermer',
     langName: 'Français',
@@ -76,8 +77,9 @@
   };
 
   D.en = {
-    'log.penalty': '{name} (dealer) finishes with a 1: -{pts}', 'log.foundLater': "{name} found {target}'s hidden {type}: points at the end of the round",
-    'log.falseLater': 'False call by {by}: 1 point for {name} at the end of the round', penaltyEnd: 'The dealer {name} finishes with a 1: -{pts} for {who}',
+    'log.reveal': 'Declarations: {list}', comboOf: '{type} of {v}', andSep: ' & ',
+    'log.penalty': '{name} (dealer) takes the last cards with a 1: -{pts}', 'log.foundLater': "{name} found {target}'s hidden {type}: points at the end of the round",
+    'log.falseLater': 'False call by {by}: 1 point for {name} at the end of the round', penaltyEnd: 'The dealer {name} takes the last cards with a 1: -{pts} for {who}',
     thinks: '{name} is thinking…', doesDmss: '{name} is doing dmss ({n})…',
     lastCard: 'Last card ({name}):', rulesBtn: 'Game rules', close: 'Close',
     langName: 'English',
@@ -146,8 +148,9 @@
   };
 
   D.dar = {
-    'log.penalty': '{name} (اللي كيفرق) سالا بـ 1: -{pts}', 'log.foundLater': '{name} كشف {type} مخبية عند {target}: النقط فآخر الدورة',
-    'log.falseLater': 'اتهام غالط من {by}: نقطة لـ {name} فآخر الدورة', penaltyEnd: 'اللي كيفرق {name} سالا بـ 1: -{pts} {who}',
+    'log.reveal': 'الإعلانات: {list}', comboOf: '{type} د {v}', andSep: ' و',
+    'log.penalty': '{name} (اللي كيفرق) كلا اللخر بـ 1: -{pts}', 'log.foundLater': '{name} كشف {type} مخبية عند {target}: النقط فآخر الدورة',
+    'log.falseLater': 'اتهام غالط من {by}: نقطة لـ {name} فآخر الدورة', penaltyEnd: 'اللي كيفرق {name} كلا اللخر بـ 1: -{pts} {who}',
     thinks: '{name} كيفكر…', doesDmss: '{name} كيدير دمس ({n})…',
     lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قوانين اللعبة', close: 'سد',
     langName: 'الدارجة',
@@ -216,8 +219,9 @@
   };
 
   D.ar = {
-    'log.penalty': '{name} (الموزع) ينهي بـ 1: -{pts}', 'log.foundLater': 'كشف {name} {type} مخفية لدى {target}: النقاط في نهاية الدورة',
-    'log.falseLater': 'اتهام خاطئ من {by}: نقطة لـ {name} في نهاية الدورة', penaltyEnd: 'الموزع {name} ينهي بـ 1: -{pts} لـ{who}',
+    'log.reveal': 'الإعلانات: {list}', comboOf: '{type} بـ {v}', andSep: ' و',
+    'log.penalty': '{name} (الموزع) يأخذ الأخير بـ 1: -{pts}', 'log.foundLater': 'كشف {name} {type} مخفية لدى {target}: النقاط في نهاية الدورة',
+    'log.falseLater': 'اتهام خاطئ من {by}: نقطة لـ {name} في نهاية الدورة', penaltyEnd: 'الموزع {name} يأخذ الأخير بـ 1: -{pts} لـ{who}',
     thinks: '{name} يفكر…', doesDmss: '{name} يقوم بالدمس ({n})…',
     lastCard: 'آخر ورقة ({name}):', rulesBtn: 'قواعد اللعبة', close: 'إغلاق',
     langName: 'العربية',
@@ -294,8 +298,8 @@
       ['Jouer et ramasser', "Chacun pose une carte à son tour, dans le sens inverse des aiguilles d'une montre. Si une carte de même valeur est sur la table, tu la ramasses avec les cartes qui suivent dans l'ordre (ex. un 5 prend le 5, puis le 6, le 7, le 10…)."],
       ['Bonte', "Si l'adversaire qui vient de jouer a posé sa carte sans rien ramasser, et que tu rejoues tout de suite la même valeur : 1 point. Pas de Bonte si sa carte a ramassé. Les Bontes s'enchaînent : 5 points pour la 2e de suite, 10 pour la 3e, et chacune reprend la carte d'avant avec tout ce qu'elle avait pris."],
       ['Missa', 'Vider complètement la table en ramassant : 1 point.'],
-      ['Annonces', "Avant ta première carte de chaque distribution, tu peux annoncer Ronda (une paire, 1 point), 2 Rondas (2 points) ou Tringa (trois cartes pareilles, 5 points). L'annonce la plus forte prend tous les points annoncés, ajoutés au score à la fin du tour (quand toutes les cartes de la distribution sont jouées). Une combinaison non annoncée peut être dénoncée avec « Ronda cachée ? » : les points vont à l'équipe qui dénonce. Fausse dénonciation : 1 point pour l'autre équipe."],
-      ['Fin de donne', "Le dernier joueur qui a ramassé prend les cartes restantes. Bonus selon la carte de sa dernière prise : un 1 = rien, un 12 = +10, une autre carte = +5. Si c'est le coéquipier du distributeur qui finit : aucun bonus. Le distributeur joue toujours la dernière carte : si c'est un 1, son équipe perd 5 points."],
+      ['Annonces', "Avant ta première carte de chaque distribution, tu peux annoncer Ronda (une paire, 1 point), 2 Rondas (2 points) ou Tringa (trois cartes pareilles, 5 points). L'annonce la plus forte prend tous les points annoncés, ajoutés au score à la fin du tour (quand toutes les cartes de la distribution sont jouées) : on dévoile alors la valeur de chaque annonce, joueur par joueur. Une combinaison non annoncée peut être dénoncée avec « Ronda cachée ? » : les points vont à l'équipe qui dénonce. Fausse dénonciation : 1 point pour l'autre équipe."],
+      ['Fin de donne', "Le dernier joueur qui a ramassé prend les cartes restantes. Bonus selon la carte de sa dernière prise : un 1 = rien, un 12 = +10, une autre carte = +5. Si c'est le coéquipier du distributeur qui finit : aucun bonus. Le distributeur joue toujours la dernière carte : s'il ramasse avec un 1, son équipe perd 5 points."],
       ['Les cartes', "L'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe."],
       ['Le Rchoom', 'Les points sont comptés en Rchoom : un bâton vaut 5 points, une pierre 1 point.'],
     ],
@@ -305,8 +309,8 @@
       ['Playing and taking', 'Each player lays a card in turn, counter-clockwise. If a card of the same value is on the table, you take it along with the cards that follow in order (e.g. a 5 takes the 5, then the 6, 7, 10…).'],
       ['Bonte', 'If the opponent who just played laid their card without taking anything, and you immediately replay the same value: 1 point. No Bonte if their card took something. Bontes can chain: 5 points for the 2nd in a row, 10 for the 3rd, each one taking back the previous card and everything it had taken.'],
       ['Missa', 'Clearing the whole table with a take: 1 point.'],
-      ['Declarations', 'Before your first card of each deal, you can declare Ronda (a pair, 1 point), 2 Rondas (2 points) or Tringa (three of a kind, 5 points). The strongest declaration takes all declared points, added to the score at the end of the round (once all cards of that deal are played). An undeclared combination can be called out with "Hidden Ronda?": the points go to the team that calls it. Wrong call: 1 point for the other team.'],
-      ['End of the hand', "The last player who took collects the remaining cards. Bonus by the card of that last take: a 1 = nothing, a 12 = +10, any other card = +5. If the dealer's partner finishes: no bonus. The dealer always plays the last card: if it is a 1, their team loses 5 points."],
+      ['Declarations', 'Before your first card of each deal, you can declare Ronda (a pair, 1 point), 2 Rondas (2 points) or Tringa (three of a kind, 5 points). The strongest declaration takes all declared points, added to the score at the end of the round (once all cards of that deal are played): the values each player declared are then revealed. An undeclared combination can be called out with "Hidden Ronda?": the points go to the team that calls it. Wrong call: 1 point for the other team.'],
+      ['End of the hand', "The last player who took collects the remaining cards. Bonus by the card of that last take: a 1 = nothing, a 12 = +10, any other card = +5. If the dealer's partner finishes: no bonus. The dealer always plays the last card: if they take with a 1, their team loses 5 points."],
       ['Cards', 'The team that took more cards scores the difference with the other team.'],
       ['Rchoom', 'Points are counted in Rchoom: a stick is 5 points, a stone 1 point.'],
     ],
@@ -316,8 +320,8 @@
       ['اللعب والكلة', 'كل واحد كيحط ورقة فدورو، عكس عقارب الساعة. إلا كانت فالطابلة ورقة بحال ديالك، كتاكلها مع الورق اللي جاي من بعدها بالترتيب (مثلا 5 كياكل 5، من بعد 6، 7، 10…).'],
       ['بونت', 'إلا الخصم اللي لعب قبلك حط الورقة ديالو بلا مايكول والو، وعاودتي نيشان نفس الورقة: نقطة. إلا الورقة ديالو كلات، ماكاينش بونت. البونت كيتابع: 5 نقط للتانية متابعة، 10 للتالتة، وكل وحدة كتاخد الورقة اللي قبلها مع كلشي اللي كلات.'],
       ['ميسة', 'إلا خويتي الطابلة كاملة بالكلة: نقطة.'],
-      ['الإعلانات', 'قبل ما تلعب أول ورقة فكل تفرقة، تقدر تعلن روندا (جوج بحال بحال، نقطة)، جوج روندات (2 نقط) ولا ترينگا (تلاتة بحال بحال، 5 نقط). الإعلان الكبير كياخد كاع النقط، وكيتزادو فآخر الدورة (ملي كيتلعب كاع الورق د التفرقة). إلا شي واحد ماعلنش، تقدر تكشفو بـ « روندا مخبية؟ »: النقط كيمشيو للفرقة اللي كشفات. إلا غلطتي: نقطة للفرقة الأخرى.'],
-      ['سالات الجولة', 'آخر واحد كلا كياخد الورق اللي بقا فالطابلة. البونوس على حساب الورقة ديال آخر كلة: 1 = والو، 12 = +10، ورقة أخرى = +5. إلا سالا شريك اللي كيفرق: حتى بونوس. اللي كيفرق ديما كيلعب آخر ورقة: إلا كانت 1، الفرقة ديالو كتخسر 5 نقط.'],
+      ['الإعلانات', 'قبل ما تلعب أول ورقة فكل تفرقة، تقدر تعلن روندا (جوج بحال بحال، نقطة)، جوج روندات (2 نقط) ولا ترينگا (تلاتة بحال بحال، 5 نقط). الإعلان الكبير كياخد كاع النقط، وكيتزادو فآخر الدورة (ملي كيتلعب كاع الورق د التفرقة): تما كيتبينو النمر ديال كل واحد. إلا شي واحد ماعلنش، تقدر تكشفو بـ « روندا مخبية؟ »: النقط كيمشيو للفرقة اللي كشفات. إلا غلطتي: نقطة للفرقة الأخرى.'],
+      ['سالات الجولة', 'آخر واحد كلا كياخد الورق اللي بقا فالطابلة. البونوس على حساب الورقة ديال آخر كلة: 1 = والو، 12 = +10، ورقة أخرى = +5. إلا سالا شريك اللي كيفرق: حتى بونوس. اللي كيفرق ديما كيلعب آخر ورقة: إلا كلا بـ 1، الفرقة ديالو كتخسر 5 نقط.'],
       ['الورق', 'الفرقة اللي كلات كتر د الورق كتاخد الفرق بيناتها وبين الفرقة الأخرى.'],
       ['الرشوم', 'النقط كتحسب بالرشوم: العود = 5 نقط، الحجرة = نقطة.'],
     ],
@@ -327,8 +331,8 @@
       ['اللعب والأخذ', 'يضع كل لاعب ورقة في دوره، عكس عقارب الساعة. إذا كانت على الطاولة ورقة من نفس القيمة، تأخذها مع الأوراق التي تليها بالترتيب (مثلًا 5 يأخذ 5، ثم 6، 7، 10…).'],
       ['بونت', 'إذا وضع الخصم الذي لعب قبلك ورقته دون أن يأخذ شيئًا، ولعبت مباشرة نفس القيمة: نقطة. لا بونت إذا أخذت ورقته شيئًا. تتسلسل البونت: 5 نقاط للثانية على التوالي، و10 للثالثة، وكل واحدة تستعيد الورقة السابقة مع كل ما أخذته.'],
       ['ميسة', 'إفراغ الطاولة كليًا بالأخذ: نقطة واحدة.'],
-      ['الإعلانات', 'قبل ورقتك الأولى في كل توزيع، يمكنك إعلان روندا (زوج، نقطة)، روندتين (نقطتان) أو ترينكا (ثلاث أوراق متشابهة، 5 نقاط). الإعلان الأقوى يأخذ كل النقاط المعلنة، وتُضاف إلى النتيجة في نهاية الدورة (عند لعب كل أوراق التوزيع). يمكن كشف تركيبة غير معلنة بزر « روندا مخفية؟ »: تذهب النقاط إلى الفريق الذي كشفها. الاتهام الخاطئ: نقطة للفريق الآخر.'],
-      ['نهاية الجولة', 'آخر لاعب أخذ يجمع الأوراق المتبقية. المكافأة حسب ورقة آخر أخذ: 1 = لا شيء، 12 = +10، غيرهما = +5. إذا أنهى شريك الموزع: لا مكافأة. يلعب الموزع دائمًا الورقة الأخيرة: إذا كانت 1، يخسر فريقه 5 نقاط.'],
+      ['الإعلانات', 'قبل ورقتك الأولى في كل توزيع، يمكنك إعلان روندا (زوج، نقطة)، روندتين (نقطتان) أو ترينكا (ثلاث أوراق متشابهة، 5 نقاط). الإعلان الأقوى يأخذ كل النقاط المعلنة، وتُضاف إلى النتيجة في نهاية الدورة (عند لعب كل أوراق التوزيع): وعندها تُكشف قيمة إعلان كل لاعب. يمكن كشف تركيبة غير معلنة بزر « روندا مخفية؟ »: تذهب النقاط إلى الفريق الذي كشفها. الاتهام الخاطئ: نقطة للفريق الآخر.'],
+      ['نهاية الجولة', 'آخر لاعب أخذ يجمع الأوراق المتبقية. المكافأة حسب ورقة آخر أخذ: 1 = لا شيء، 12 = +10، غيرهما = +5. إذا أنهى شريك الموزع: لا مكافأة. يلعب الموزع دائمًا الورقة الأخيرة: إذا أخذ بورقة 1، يخسر فريقه 5 نقاط.'],
       ['الأوراق', 'الفريق الذي جمع أوراقًا أكثر يسجل الفرق مع الفريق الآخر.'],
       ['الرشوم', 'تُحسب النقاط بالرشوم: العود = 5 نقاط، والحجر = نقطة.'],
     ],

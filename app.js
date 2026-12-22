@@ -416,6 +416,7 @@
       }
       case 'win': return T('log.win', { team: v.teamNames[p.team], pts: p.pts });
       case 'cards': return T('log.cards', { team: v.teamNames[p.team], cards: p.cards, pts: p.pts });
+      case 'reveal': return T('log.reveal', { list: (p.list || []).map(a => nm(a.seat) + ' : ' + T('comboOf', { type: combo(a.type), v: a.values.join(T('andSep')) })).join(' · ') });
       case 'penalty': return T('log.penalty', { name: nm(p.seat), pts: p.pts });
       case 'foundLater': return T('log.foundLater', { name: nm(p.seat), type: combo(p.type), target: nm(p.target) });
       case 'falseLater': return T('log.falseLater', { name: nm(p.seat), by: nm(p.by) });

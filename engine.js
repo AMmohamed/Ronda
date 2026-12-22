@@ -219,7 +219,8 @@
     r.resolved = true;
     const anns = r.combos.map((c, seat) => (c && r.declared[seat] ? Object.assign({ seat }, c) : null)).filter(Boolean);
     if (!anns.length) return;
-    anns.forEach(a => log(st, 'announce', 'shows', { seat: a.seat, type: a.type, v: a.v }));
+    // On dévoile les valeurs de chaque annonce, joueur par joueur, en un seul message.
+    log(st, 'announce', 'reveal', { list: anns.map(a => ({ seat: a.seat, type: a.type, values: a.values.slice().sort((x, y) => x - y) })) });
     const rank = a => a.pts * 100 + VALUES.indexOf(a.v);
     const top = Math.max(...anns.map(rank));
     const winners = anns.filter(a => rank(a) === top);
@@ -365,10 +366,10 @@
       pts: st.lastCapturer !== st.dealer && st.teamOf[st.lastCapturer] === st.teamOf[st.dealer] ? 0 : lastTakeBonus(st.lastCaptureValue), rest: st.table.length,
       dealerTeam: st.teamOf[st.lastCapturer] === st.teamOf[st.dealer],
     } : null;
-    // Le distributeur joue toujours la dernière carte de la donne : si c'est un 1,
-    // son équipe perd 5 points (Med, 2026-12-22), sans descendre sous 0.
+    // Le distributeur joue toujours la dernière carte de la donne : s'il ramasse avec
+    // un 1, son équipe perd 5 points (Med, 2026-12-22), sans descendre sous 0.
     const lm = st.lastMove, dt = st.teamOf[st.dealer];
-    const penalty = lm && lm.seat === st.dealer && lm.card.v === 1 ? { seat: st.dealer, team: dt, pts: Math.min(5, st.scores[dt]) } : null;
+    const penalty = lm && lm.seat === st.dealer && lm.card.v === 1 && (lm.captured.length || lm.bonte) ? { seat: st.dealer, team: dt, pts: Math.min(5, st.scores[dt]) } : null;
     st.handSummary = { teams: [], last, penalty };
     if (penalty && penalty.pts) { st.scores[dt] -= penalty.pts; log(st, 'points', 'penalty', { seat: st.dealer, pts: penalty.pts }); }
     if (st.table.length) {
