@@ -5,6 +5,7 @@
   const D = {};
 
   D.fr = {
+    paused: 'Pause : {names} consulte l\'historique', cardStyle: 'Cartes', styleClassic: 'Classiques', styleSpanish: 'Espagnoles',
     mEquipe: 'lui, son partenaire, droite, gauche', mSens: 'une à chacun, sens inverse des aiguilles',
     hist: 'Historique de la partie', histEmpty: 'Rien pour le moment.', newestFirst: 'Le plus récent en haut',
     'log.handStart': 'Donne {hand} : {name} distribue', 'log.dealt': '{name} distribue {per} cartes ({method})', 'log.put': '{name} pose {card}',
@@ -82,6 +83,7 @@
   };
 
   D.en = {
+    paused: 'Paused: {names} is reading the history', cardStyle: 'Cards', styleClassic: 'Classic', styleSpanish: 'Spanish',
     mEquipe: 'self, partner, right, left', mSens: 'one each, counter-clockwise',
     hist: 'Game history', histEmpty: 'Nothing yet.', newestFirst: 'Newest at the top',
     'log.handStart': 'Hand {hand}: {name} deals', 'log.dealt': '{name} deals {per} cards ({method})', 'log.put': '{name} lays {card}',
@@ -158,6 +160,7 @@
   };
 
   D.dar = {
+    paused: 'واقف: {names} كيشوف التاريخ', cardStyle: 'الكارطة', styleClassic: 'عادية', styleSpanish: 'إسبانية',
     mEquipe: 'هو، الشريك ديالو، اليمين، اليسار', mSens: 'وحدة لكل واحد، عكس عقارب الساعة',
     hist: 'تاريخ الطرح', histEmpty: 'والو حتى لدابا.', newestFirst: 'الجديد لفوق',
     'log.handStart': 'الجولة {hand}: {name} كيفرق', 'log.dealt': '{name} فرق {per} ورقات ({method})', 'log.put': '{name} حط {card}',
@@ -234,6 +237,7 @@
   };
 
   D.ar = {
+    paused: 'توقف مؤقت: {names} يطّلع على السجل', cardStyle: 'الأوراق', styleClassic: 'كلاسيكية', styleSpanish: 'إسبانية',
     mEquipe: 'هو، شريكه، اليمين، اليسار', mSens: 'ورقة لكل لاعب، عكس عقارب الساعة',
     hist: 'سجل اللعبة', histEmpty: 'لا شيء بعد.', newestFirst: 'الأحدث في الأعلى',
     'log.handStart': 'الجولة {hand}: {name} يوزع', 'log.dealt': '{name} يوزع {per} أوراق ({method})', 'log.put': '{name} يضع {card}',
@@ -310,6 +314,83 @@
   };
 
 
+  D.es = {
+    paused: 'Pausa: {names} está mirando el historial', cardStyle: 'Cartas', styleClassic: 'Clásicas', styleSpanish: 'Españolas',
+    mEquipe: 'él, su compañero, derecha, izquierda', mSens: 'una a cada uno, en sentido antihorario',
+    hist: 'Historial de la partida', histEmpty: 'Nada por ahora.', newestFirst: 'Lo más reciente arriba',
+    'log.handStart': 'Mano {hand}: reparte {name}', 'log.dealt': '{name} reparte {per} cartas ({method})', 'log.put': '{name} deja {card}',
+    'log.take': '{name} juega {card} y se lleva {cards}', 'log.takeNone': '{name} juega {card}', stolenPart: ', y recupera {cards} de {victim}', nothing: 'nada',
+    roundEnd: 'Fin de la ronda: 3 segundos para denunciar una Ronda escondida…',
+    'log.reveal': 'Cantes: {list}', comboOf: '{type} de {v}', andSep: ' y ',
+    'log.penalty': '{name} (repartidor) se lleva la última baza con un 1: -{pts}', 'log.foundLater': '{name} descubre la {type} escondida de {target}: puntos al final de la ronda',
+    'log.falseLater': 'Denuncia falsa de {by}: 1 punto para {name} al final de la ronda', penaltyEnd: 'El repartidor {name} se lleva la última baza con un 1: -{pts} para {who}',
+    thinks: '{name} está pensando…', doesDmss: '{name} hace dmss ({n})…',
+    lastCard: 'Última carta ({name}):', rulesBtn: 'Reglas del juego', close: 'Cerrar',
+    langName: 'Español',
+    sub: 'La Ronda marroquí, entre amigos, de móvil a móvil.',
+    yourName: 'Tu nombre', namePh: 'Ej. Med',
+    hint4: '4 jugadores en dos equipos. Los puestos vacíos los juega la IA.',
+    create: 'Crear una mesa e invitar', solo: 'Jugar solo contra la IA',
+    joinLabel: 'Unirse a una mesa (código recibido)', join: 'Unirse',
+    tableCode: 'Código de la mesa', inviteWa: 'Invitar por WhatsApp', copyLink: 'Copiar el enlace',
+    seats: 'Puestos', teamsTitle: 'Nombres de los equipos (opcional)', teamAPh: 'Equipo A (tú)', teamBPh: 'Equipo B',
+    spectators: 'Espectadores', none: 'Ninguno',
+    waLabel: 'Enlace del grupo de WhatsApp para la llamada (opcional, se guarda en tu móvil)',
+    waHint: 'En WhatsApp: info del grupo y luego « Invitar con enlace ».',
+    start: 'Empezar la partida', callWa: 'Llamada de WhatsApp', leave: 'Salir', call: 'Llamar',
+    dmss: 'Dmss (barajar)', dmssAgain: 'Dmss otra vez ({n})',
+    dealEquipe: 'Yo, compañero, derecha, izquierda', dealSens: 'Una a cada uno, sentido antihorario',
+    quitGame: 'Salir de la partida',
+    teamA: 'Equipo A', teamB: 'Equipo B', and: '{a} y {b}',
+    ai: 'IA', absent: 'ausente', aiReplacing: 'la IA lo sustituye', aiIfNobody: 'IA si no hay nadie',
+    host: 'Anfitrión', guest: 'Invitado', player: 'Jugador', spectator: 'Espectador',
+    tagHost: 'anfitrión', tagPlayer: 'jugador', tagAbsent: 'ausente', teammate: 'compañero', mateBtn: 'Compañero',
+    you: 'tú', partner: 'compañero', opponent: 'rival', dealer: 'Repartidor', declared: 'ha cantado', hiddenQ: '¿Ronda escondida?',
+    typeName: 'Escribe tu nombre', points: '{n} puntos',
+    noGroupGuest: 'El anfitrión no ha puesto enlace de grupo: elige el chat en WhatsApp',
+    noGroupHost: 'Consejo: pega el enlace del grupo de WhatsApp en la sala',
+    callText: '¿Empezamos la llamada para la Ronda?', allowPopups: 'Permite las ventanas emergentes para este sitio y vuelve a intentarlo',
+    shareText: '¿Jugamos a la Ronda? Únete a mi mesa: {link} (código {code})',
+    afterShare: 'Después de enviarlo, vuelve aquí: la mesa sigue abierta mientras esta página esté abierta',
+    joined: '{name} se une a la mesa', watching: '{name} mira como espectador',
+    left: '{name} se ha ido', leftAi: '{name} se ha ido, la IA ocupa su puesto',
+    opening: 'Abriendo la mesa…', openFail: 'No se puede abrir la mesa: el servicio de conexión no responde.',
+    localPage: 'Página abierta en local: el enlace no funcionará para los demás, dales el código o publica la página.',
+    tableOpen: 'Mesa abierta. Comparte el enlace y vuelve aquí: la mesa vive en tu móvil, deja esta página abierta y la pantalla encendida.',
+    connProblem: 'Problema de conexión ({e}).', retry: 'Reintentar', code6: 'El código tiene 6 caracteres',
+    connecting: 'Conectando con la mesa…',
+    noAnswer: 'La mesa no responde. Puede que el anfitrión haya cerrado la app, o que la red bloquee la conexión (prueba con wifi).',
+    noSignal: 'El servicio de conexión no responde. Comprueba tu conexión a Internet.',
+    nameTaken: '« {name} » ya está en uso en esta mesa: elige otro nombre y pulsa « Unirse ».',
+    hostClosed: 'El anfitrión ha cerrado la mesa', hostClosedDot: 'El anfitrión ha cerrado la mesa.',
+    notFound: 'Mesa no encontrada: el anfitrión la ha cerrado o el enlace es antiguo. Pídele uno nuevo.',
+    connectedWait: 'Conectado. El anfitrión va a empezar la partida.',
+    deck: 'Mazo {n} · Mano {h}', emptyTable: 'Mesa vacía', us: 'Nosotros', them: 'Ellos', cardsN: '{n} cartas',
+    watchingYou: 'Estás mirando como espectador', declareBtn: 'Cantar mi {type}', youDeal: 'Repartes {n} cartas a cada uno',
+    dealing: '{name} reparte…', yourTurn: 'Te toca jugar', plays: '{name} juega…', yourDeal: 'Te toca repartir',
+    handEnd: 'Fin de la mano, ya llega la siguiente…', wins: '¡Ganan {team}!',
+    nobodyYet: 'Nadie se ha llevado nada todavía', lastSoFar: 'Última baza por ahora: <b>{name}</b> con un {v} ({bonus})',
+    partnerNoBonus: 'compañero del repartidor: sin bonus', noBonus: 'sin bonus',
+    lastRound: 'Última vuelta · quedan {n} carta(s)', finRule: 'Terminar con un 1: nada · con un 12: +10 · con otra: +5 · compañero del repartidor: nada',
+    handEndTitle: 'Fin de la mano {h}', lastTake: 'Última baza', finishesWith: '{name} termina con un {v}',
+    ptsFor: '+{n} para {who}', usLow: 'nosotros', themLow: 'ellos', noBonusPartner: 'Sin bonus (compañero del repartidor)', noBonusOne: 'Sin bonus (un 1)',
+    nextHand: 'Ya llega la siguiente mano…', newGame: 'Nueva partida', hostRestart: 'El anfitrión puede empezar otra partida.',
+    claimConfirm: '¿{name} tiene una Ronda o una Tringa sin cantar?\nSi te equivocas, su equipo gana 1 punto.',
+    copied: 'Enlace copiado', quitHost: 'Si sales, la partida se acaba para todos. ¿Continuar?', quitGuest: '¿Salir de la partida?',
+    noPeer: 'El módulo de conexión no se ha cargado (¿sin Internet?). Puedes seguir jugando solo contra la IA.',
+    nameThenJoin: 'Escribe tu nombre y pulsa « Unirse »',
+    'suit.oros': 'Oros', 'suit.copas': 'Copas', 'suit.espadas': 'Espadas', 'suit.bastos': 'Bastos',
+    'combo.Ronda': 'Ronda', 'combo.2 Rondas': '2 Rondas', 'combo.Tringa': 'Tringa',
+    'log.pts': '{name}: {why} (+{pts})', 'log.win': '¡{team} ganan la partida con {pts} puntos!',
+    'log.dmss': '{name} hace dmss', 'log.dmssN': '{name} hace dmss ({n}.ª vez)',
+    'log.declare': '{name} canta {type}', 'log.shows': '{name} enseña su {type} de {v}', 'log.annTie': 'Cantes empatados: nadie puntúa',
+    'log.rest': '{name} se lleva las cartas que quedan', 'log.noBonusPartner': '{name} (compañero del repartidor) termina: sin bonus',
+    'log.noBonus1': '{name} termina con un 1: sin bonus', 'log.cards': '{team}: {cards} cartas (+{pts})',
+    'why.bonte': 'Bonte', 'why.bonte2': 'Bonte (2.ª seguida)', 'why.bonte3': 'Bonte (3.ª seguida)', 'why.missa': 'Missa',
+    'why.combo': '{type}', 'why.comboBest': '{type} más alta', 'why.found': 'descubre la {type} escondida de {target}',
+    'why.falseClaim': 'denuncia falsa de {by}', 'why.lastTake': 'última baza con un {v}',
+  };
+
   // Règles du jeu, affichées depuis l'accueil : [titre, texte].
   const RULES = {
     fr: [
@@ -322,6 +403,17 @@
       ['Fin de donne', "Le dernier joueur qui a ramassé prend les cartes restantes. Bonus selon la carte de sa dernière prise : un 1 = rien, un 12 = +10, une autre carte = +5. Si c'est le coéquipier du distributeur qui finit : aucun bonus. Le distributeur joue toujours la dernière carte : s'il ramasse avec un 1, son équipe perd 5 points."],
       ['Les cartes', "L'équipe qui a ramassé le plus de cartes marque la différence avec l'autre équipe."],
       ['Le Rchoom', 'Les points sont comptés en Rchoom : un bâton vaut 5 points, une pierre 1 point.'],
+    ],
+    es: [
+      ['El juego', 'Baraja española de 40 cartas (1 a 7, sota 10, caballo 11, rey 12). 4 jugadores en 2 equipos: tu compañero se sienta enfrente. Gana el primer equipo que llega a 41 puntos.'],
+      ['El reparto', 'El repartidor puede hacer « dmss » (barajar) tantas veces como quiera: cuantas más, mejor barajado. Sin dmss, las cartas conservan el orden de las bazas de la mano anterior. Reparte 4 cartas a cada uno y luego 3 en cada vuelta, de una en una. La mesa empieza vacía.'],
+      ['Jugar y llevarse cartas', 'Cada uno deja una carta en su turno, en sentido antihorario. Si en la mesa hay una carta del mismo valor, te la llevas junto con las que la siguen en orden (p. ej. un 5 se lleva el 5, luego el 6, el 7, el 10…).'],
+      ['Bonte', 'Si el rival que acaba de jugar ha dejado su carta sin llevarse nada y tú juegas enseguida el mismo valor: 1 punto. No hay Bonte si su carta se llevó algo. Las Bontes se encadenan: 5 puntos la 2.ª seguida, 10 la 3.ª, y cada una recupera la carta anterior con todo lo que se había llevado.'],
+      ['Missa', 'Dejar la mesa vacía al llevarte cartas: 1 punto.'],
+      ['Cantes', 'Antes de tu primera carta de cada reparto puedes cantar Ronda (una pareja, 1 punto), 2 Rondas (2 puntos) o Tringa (un trío, 5 puntos). El cante más alto se lleva todos los puntos cantados, que se suman al final de la ronda (cuando se han jugado todas las cartas del reparto): entonces se revela el valor del cante de cada jugador. Una combinación no cantada se puede denunciar con « ¿Ronda escondida? », hasta 3 segundos después del final de la ronda: los puntos son para el equipo que denuncia. Denuncia falsa: 1 punto para el otro equipo.'],
+      ['Fin de la mano', 'El último jugador que se llevó cartas recoge las que quedan en la mesa. Bonus según la carta de esa última baza: un 1 = nada, un 12 = +10, otra carta = +5. Si termina el compañero del repartidor: sin bonus. El repartidor siempre juega la última carta: si se lleva la baza con un 1, su equipo pierde 5 puntos.'],
+      ['Las cartas', 'El equipo que se ha llevado más cartas suma la diferencia con el otro equipo.'],
+      ['El Rchoom', 'Los puntos se cuentan en Rchoom: un palito vale 5 puntos, una piedra 1 punto.'],
     ],
     en: [
       ['The game', 'Spanish 40-card deck (1 to 7, 10, 11, 12). 4 players in 2 teams: your partner sits opposite you. The first team to 41 points wins.'],
@@ -358,7 +450,7 @@
     ],
   };
 
-  const LANGS = ['fr', 'en', 'dar', 'ar'];
+  const LANGS = ['fr', 'en', 'es', 'dar', 'ar'];
   const RTL = { ar: true, dar: true };
   function guess() {
     const q = new URLSearchParams(location.search).get('lang');
@@ -368,6 +460,7 @@
     const nav = (navigator.language || 'fr').toLowerCase();
     if (nav.startsWith('ar')) return 'dar';
     if (nav.startsWith('en')) return 'en';
+    if (nav.startsWith('es')) return 'es';
     return 'fr';
   }
   let lang = guess();

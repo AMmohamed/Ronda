@@ -135,7 +135,21 @@
     const html = '<span class="stick"></span>'.repeat(sticks) + '<span class="stone"></span>'.repeat(stones);
     return `<span class="rchoom" title="${T('points', { n })}">${html || '<span class="zero">–</span>'}</span>`;
   }
-  function cardHtml(c, extra) { return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${T('suit.' + c.s)}</span></div>`; }
+  // Visuel des cartes : choix propre à chaque joueur, gardé sur son appareil.
+  let cardStyle = localStorage.getItem('ronda.cards') || 'es';
+  function cardHtml(c, extra) {
+    if (cardStyle === 'es' && window.SpanishCards) return `<div class="card es ${c.s} ${extra || ''}" data-id="${c.id}">${window.SpanishCards.svg(c)}</div>`;
+    return `<div class="card ${c.s} ${extra || ''}" data-id="${c.id}"><span class="v">${c.v}</span><span class="s">${SUIT_ICON[c.s]}</span><span class="n">${T('suit.' + c.s)}</span></div>`;
+  }
+  function renderStyles() {
+    $('styleSeg').innerHTML = `<span class="hint" style="margin-inline-end:4px">${esc(T('cardStyle'))}</span>` + ['es', 'classic'].map(k => `<button data-style="${k}" class="${k === cardStyle ? 'sel' : ''}">${esc(T(k === 'es' ? 'styleSpanish' : 'styleClassic'))}</button>`).join('');
+  }
+  function setCardStyle(k) {
+    cardStyle = k; localStorage.setItem('ronda.cards', k); renderStyles();
+    if (app.view && app.lobby && app.lobby.started) renderGame();
+  }
+  $('styleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCardStyle(b.dataset.style); });
+  $('btnStyle').onclick = () => setCardStyle(cardStyle === 'es' ? 'classic' : 'es');
 
   // ---------- WhatsApp ----------
   function waGroupLink() { return (app.lobby && app.lobby.waGroup) || ''; }
@@ -174,6 +188,7 @@
       code: app.code, started: app.started, seatsN: app.seatsN, waGroup: localStorage.getItem('ronda.waGroup') || '',
       seats: app.seats.map((s, i) => ({ name: seatName(i), human: !!s.clientId, connected: !!s.connected, host: i === 0 })),
       spectators: app.spectators.map(c => c.name),
+      paused: [...(app.histPausers || new Map()).values()],
       teamNames: app.teamNames || ['', ''],
     };
   }
@@ -234,7 +249,16 @@
         broadcast();
       }, Math.max(0, (app.capEnd || 0) - Date.now()) + (FAST ? 30 : ROUND_GRACE));
     } else if (g.phase === 'handEnd' && !app.handTimer) {
-      app.handTimer = setTimeout(() => { app.handTimer = null; if (g === app.game && g.phase === 'handEnd') { R.nextHand(g); broadcast(); } }, NEXT_HAND_DELAY);
+      // Si quelqu'un consulte l'historique, le jeu est en pause : la donne suivante
+      // attend qu'il le ferme (puis encore 3 s).
+      const next = () => {
+        app.handTimer = null;
+        if (g !== app.game || g.phase !== 'handEnd') return;
+        if (app.histPausers && app.histPausers.size) { app.handTimer = setTimeout(next, 500); app.wasPaused = true; return; }
+        if (app.wasPaused) { app.wasPaused = false; app.handTimer = setTimeout(next, FAST ? 30 : 3000); return; }
+        R.nextHand(g); broadcast();
+      };
+      app.handTimer = setTimeout(next, NEXT_HAND_DELAY);
     }
   }
   // Les IA adverses remarquent parfois une Ronda cachée (après un petit délai).
@@ -304,8 +328,16 @@
     }
     broadcast();
   }
+  // Historique ouvert en fin de donne : met le jeu en pause pour tout le monde.
+  function hostHist(clientId, name, on) {
+    app.histPausers = app.histPausers || new Map();
+    const g = app.game, allowed = g && (g.phase === 'handEnd' || g.phase === 'gameOver');
+    if (on && allowed) app.histPausers.set(clientId, name); else app.histPausers.delete(clientId);
+    broadcast();
+  }
   function onGuestGone(entry) {
     if (!app.conns.has(entry.conn.peer)) return; // déjà traité
+    if (app.histPausers) app.histPausers.delete(entry.clientId);
     app.conns.delete(entry.conn.peer);
     app.spectators = app.spectators.filter(c => c !== entry);
     const seat = app.seats.findIndex(s => s.clientId === entry.clientId);
@@ -340,6 +372,7 @@
         if (msg.t === 'hello') onHello(entry, msg);
         else if (msg.t === 'declare' || msg.t === 'claim') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostAnnounce(seat, msg.t, msg.target); }
         else if (msg.t === 'dmss' || msg.t === 'deal') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostDeal(seat, msg.t, String(msg.method)); }
+        else if (msg.t === 'hist') hostHist(entry.clientId, entry.name, !!msg.on);
         else if (msg.t === 'play') { const seat = app.seats.findIndex(s => s.clientId === entry.clientId); if (seat > 0) hostPlay(seat, String(msg.cardId)); }
       });
       conn.on('close', () => onGuestGone(entry));
@@ -458,9 +491,23 @@
       return e.key === 'handStart' ? `<div class="hh">${esc(txt)}</div>` : `<div class="k-${e.kind}">${esc(txt)}</div>`;
     }).reverse();
     $('histBox').innerHTML = `<h3 style="margin:4px 0">${esc(T('hist'))}</h3><div class="hint">${esc(T('newestFirst'))}</div><div class="hlist">${rows.join('') || esc(T('histEmpty'))}</div><button id="btnHistClose" style="margin-top:10px;width:100%">${esc(T('close'))}</button>`;
-    $('btnHistClose').onclick = () => { $('histOverlay').style.display = 'none'; };
+    $('btnHistClose').onclick = closeHistory;
   }
-  $('btnHist').onclick = () => { renderHistory(); $('histOverlay').style.display = 'flex'; };
+  // L'historique ne s'ouvre qu'entre deux donnes (contre la triche) ; pendant
+  // sa lecture, la donne suivante attend.
+  function histAllowed() { const v = app.view; return !!v && (v.phase === 'handEnd' || v.phase === 'gameOver'); }
+  function sendHist(on) {
+    if (app.role === 'guest') { app.hostConn && app.hostConn.open && app.hostConn.send({ t: 'hist', on }); }
+    else hostHist(app.clientId, app.name, on);
+  }
+  function openHistory() { if (!histAllowed()) return; renderHistory(); $('histOverlay').style.display = 'flex'; app.histOpen = true; sendHist(true); }
+  function closeHistory() { $('histOverlay').style.display = 'none'; if (app.histOpen) { app.histOpen = false; sendHist(false); } }
+  function histButton() { return `<button class="ghost" id="btnHistEnd" style="margin-top:10px;width:100%">📜 ${esc(T('hist'))}</button>`; }
+  function pauseHtml() {
+    const P = (app.lobby && app.lobby.paused) || [];
+    return P.length ? `<p class="hint" style="color:var(--gold);opacity:1">⏸ ${esc(T('paused', { names: P.join(', ') }))}</p>` : `<p class="hint">${esc(T('nextHand'))}</p>`;
+  }
+  $('overlayBox').addEventListener('click', e => { if (e.target.closest('#btnHistEnd')) openHistory(); });
   function renderLangs() {
     $('langSeg').innerHTML = I18N.LANGS.map(l => `<button data-lang="${l}" class="${l === I18N.lang ? 'sel' : ''}">${esc(I18N.name(l))}</button>`).join('');
   }
@@ -468,14 +515,16 @@
     const b = e.target.closest('button'); if (!b) return;
     I18N.setLang(b.dataset.lang);
     renderLangs();
+    renderStyles();
   });
-  I18N.apply(); renderLangs();
+  I18N.apply(); renderLangs(); renderStyles();
 
   // ---------- affichage commun ----------
   function receive(msg) {
     app.lobby = msg.lobby; app.mySeat = msg.seat; app.view = msg.view;
     localize();
     recordHistory(app.view);
+    if (app.histOpen && !histAllowed()) closeHistory();
     if (msg.lobby && msg.lobby.started && msg.view) { show('game'); renderGame(); }
     else if (app.role !== 'solo') { show('lobby'); renderLobby(); }
   }
@@ -696,7 +745,8 @@
     }
     if (step >= 2 && S.penalty && S.penalty.pts) h += `<p class="rv-line" style="color:#ffb0a0;font-weight:700">${esc(T('penaltyEnd', { name: v.names[S.penalty.seat], pts: S.penalty.pts, who: S.penalty.team === myTeam ? T('usLow') : T('themLow') }))}</p>`;
     if (step >= 2) h += S.teams.map(t => `<p class="rv-line">${t.team === myTeam ? T('us') : T('them')} : ${T('cardsN', { n: t.cards })}${t.pts ? ' <b>(+' + t.pts + ')</b>' : ''}</p>`).join('');
-    if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + `<p class="hint">${esc(T('nextHand'))}</p>`;
+    if (step >= 3) h += v.teamNames.map((n, t) => `<p class="rv-line">${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('') + pauseHtml();
+    if (step >= 2) h += histButton();
     $('overlayBox').innerHTML = h;
   }
 
@@ -710,7 +760,7 @@
     } else if (v.phase === 'gameOver') {
       if (app.wonSounded !== v.handNo) { app.wonSounded = v.handNo; sfx('win'); }
       const host = app.role === 'host' || app.role === 'solo';
-      $('overlayBox').innerHTML = `<h3>${esc(T('wins', { team: v.teamNames[v.winner] }))}</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? `<button id="btnAgain">${esc(T('newGame'))}</button>` : `<p class="hint">${esc(T('hostRestart'))}</p>`);
+      $('overlayBox').innerHTML = `<h3>${esc(T('wins', { team: v.teamNames[v.winner] }))}</h3>${v.teamNames.map((n, t) => `<p>${esc(n)}<br>${rchoom(v.scores[t])} <small>${v.scores[t]}</small></p>`).join('')}` + (host ? `<button id="btnAgain">${esc(T('newGame'))}</button>` : `<p class="hint">${esc(T('hostRestart'))}</p>`) + histButton();
       o.style.display = 'flex';
       if (host) $('btnAgain').onclick = () => { o.style.display = 'none'; startGame(); };
     } else o.style.display = 'none';

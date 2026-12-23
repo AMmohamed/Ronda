@@ -4,7 +4,7 @@
   "private": true,
   "description": "La Ronda marocaine entre amis, d'appareil à appareil",
   "scripts": {
-    "build": "rm -rf www && mkdir -p www/vendor && cp index.html i18n.js engine.js app.js privacy.html www/ && cp vendor/peerjs.min.js www/vendor/",
+    "build": "rm -rf www && mkdir -p www/vendor && cp index.html i18n.js cards.js engine.js app.js privacy.html www/ && cp vendor/peerjs.min.js www/vendor/",
     "android": "npm run build && npx cap sync android"
   },
   "dependencies": {
